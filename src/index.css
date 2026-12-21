@@ -1,0 +1,343 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+
+  /* Layered graphite surfaces (no violet/lavender tint) */
+  --canvas: #090b0e;
+  --sidebar: #0c0f13;
+  --surface-1: #0f141a;
+  --surface-2: #141b23;
+  --surface-3: #1a232e;
+  --surface-4: #222d3b;
+
+  /* Hairline borders */
+  --line-subtle: rgba(255, 255, 255, 0.045);
+  --line: rgba(255, 255, 255, 0.075);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --line-accent: rgba(230, 180, 92, 0.36);
+
+  /* Ink scale
+     --ink-3: #909cac gives 6.22:1 on surface-2 and 6.64:1 on surface-1 (AA for 11px
+     micro labels); old #6f7b8a was 4.03:1 / 4.30:1. Never weaken ink-3 text with
+     opacity modifiers. --ink-4 is for decorative/disabled icons only, not readable text. */
+  --ink: #eef2f6;
+  --ink-1: #eef2f6;
+  --ink-2: #a6b0bd;
+  --ink-3: #909cac;
+  --ink-4: #4d5765;
+
+  /* Semantic accents */
+  --accent: #e6b45c;
+  --accent-hover: #f0c370;
+  --accent-soft: rgba(230, 180, 92, 0.12);
+  --accent-line: rgba(230, 180, 92, 0.28);
+
+  --profit: #43d19a;
+  --profit-soft: rgba(67, 209, 154, 0.12);
+  --profit-line: rgba(67, 209, 154, 0.28);
+
+  --loss: #ff6b6b;
+  --loss-soft: rgba(255, 107, 107, 0.12);
+  --loss-line: rgba(255, 107, 107, 0.28);
+
+  --warning: #f2b65a;
+  --warning-soft: rgba(242, 182, 90, 0.12);
+  --warning-line: rgba(242, 182, 90, 0.28);
+
+  --info: #7fb4ff;
+  --info-soft: rgba(127, 180, 255, 0.12);
+  --info-line: rgba(127, 180, 255, 0.28);
+
+  /* Motion & geometry */
+  --ease-terminal: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 140ms;
+  --duration-base: 190ms;
+}
+
+@theme {
+  --color-canvas: var(--canvas);
+  --color-sidebar: var(--sidebar);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-surface-4: var(--surface-4);
+
+  --color-line-subtle: var(--line-subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-accent: var(--line-accent);
+
+  --color-ink: var(--ink);
+  --color-ink-1: var(--ink-1);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-ink-muted: var(--ink-3);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+
+  --color-profit: var(--profit);
+  --color-profit-soft: var(--profit-soft);
+  --color-profit-line: var(--profit-line);
+
+  --color-loss: var(--loss);
+  --color-loss-soft: var(--loss-soft);
+  --color-loss-line: var(--loss-line);
+
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-line: var(--warning-line);
+
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-line: var(--info-line);
+
+  --font-sans: "Geist Variable", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono Variable", "Cascadia Mono", "Consolas", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  /* `clip` (not `hidden`) prevents horizontal scroll without creating a second
+     scroll container on <body>, which would break position: sticky chrome. */
+  html {
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 16px;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: rgba(230, 180, 92, 0.26);
+    color: #ffffff;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgba(230, 180, 92, 0.82);
+    outline-offset: 2px;
+  }
+}
+
+/* Tabular numbers for money, percentages, dates, metrics */
+.font-mono,
+.tabular-nums,
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Micro uppercase label pattern (11px tracking) */
+.micro-label {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* Native date/number inputs in dark mode */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.75) sepia(0.15) saturate(0.4);
+  opacity: 0.72;
+  cursor: pointer;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Refined dark scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.24);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Subtle terminal grid backdrop for main shell header */
+.terminal-backdrop {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+  background-size: 36px 36px;
+  background-position: -1px -1px;
+}
+
+/* Keyframes & subtle 140-220ms motion utilities */
+@keyframes ps-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ps-sheet-in {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ps-drawer-left-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ps-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ps-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ps-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-fade-in {
+  animation: ps-fade-in 150ms var(--ease-terminal) both;
+}
+
+.animate-sheet-in {
+  animation: ps-sheet-in 200ms var(--ease-terminal) both;
+}
+
+.animate-drawer-left-in {
+  animation: ps-drawer-left-in 200ms var(--ease-terminal) both;
+}
+
+.animate-modal-in {
+  animation: ps-modal-in 170ms var(--ease-terminal) both;
+}
+
+.animate-toast-in {
+  animation: ps-toast-in 180ms var(--ease-terminal) both;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.035) 0%,
+    rgba(255, 255, 255, 0.075) 50%,
+    rgba(255, 255, 255, 0.035) 100%
+  );
+  background-size: 200% 100%;
+  animation: ps-shimmer 1.6s ease-in-out infinite;
+}
+
+.transition-terminal {
+  transition-property: color, background-color, border-color, opacity, transform, box-shadow;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-terminal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

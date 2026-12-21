@@ -1,0 +1,461 @@
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+import { LineChart } from 'lucide-react';
+import {
+  Badge,
+  EmptyState,
+  Panel,
+  SegmentedControl,
+  type SegmentedOption,
+} from '@/components/ui';
+import { cn, formatDateCN, formatDateDot } from '@/lib/format';
+import { useDisplayCurrency } from '@/lib/currency';
+import type { DashboardResponse } from '@/lib/types';
+import {
+  buildDashboardChartData,
+  computeChartYAxis,
+  computeXTickIndices,
+  formatAxisMoney,
+  moneyTone,
+  signedMoney,
+  toneTextClass,
+  type CumulativePoint,
+  type CumulativeSeriesKey,
+} from './dashboard-utils';
+
+interface SeriesMeta {
+  label: string;
+  color: string;
+  description: string;
+}
+
+const SERIES_META: Record<CumulativeSeriesKey, SeriesMeta> = {
+  cash: {
+    label: '现金累计',
+    color: '#E6B45C',
+    description: '实际到账出金 − 已支付成本，按发生日期累计',
+  },
+  pre: {
+    label: '交易累计 · 分成前',
+    color: '#7FB4FF',
+    description: '平仓盈亏 + 佣金 + 其他调整 + 手工收益，未按分成缩减',
+  },
+  post: {
+    label: '交易累计 · 分成后',
+    color: '#43D19A',
+    description: '每账户每日按当日分成比例折算后的交易净收益累计',
+  },
+};
+
+const SERIES_OPTIONS: ReadonlyArray<SegmentedOption<CumulativeSeriesKey>> = [
+  { value: 'cash', label: '现金累计' },
+  { value: 'pre', label: '交易累计 · 分成前' },
+  { value: 'post', label: '交易累计 · 分成后' },
+];
+
+function useElementWidth(): [(node: HTMLDivElement | null) => void, number] {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+
+  useEffect(() => {
+    if (!node) return;
+    const update = () => setWidth(Math.round(node.getBoundingClientRect().width));
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+
+  return [setNode, width];
+}
+
+interface CumulativeLineChartProps {
+  dates: string[];
+  points: CumulativePoint[];
+  color: string;
+  seriesLabel: string;
+}
+
+const TOOLTIP_WIDTH = 184;
+
+function CumulativeLineChart({ dates, points, color, seriesLabel }: CumulativeLineChartProps) {
+  const [setNode, measuredWidth] = useElementWidth();
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const rawId = useId();
+  const gradientId = `cum-gradient-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  const n = points.length;
+  const chartWidth = measuredWidth > 0 ? measuredWidth : 640;
+  const height = chartWidth < 560 ? 212 : 250;
+
+  useEffect(() => {
+    setHoverIndex((prev) => {
+      if (prev == null) return null;
+      return Math.max(0, Math.min(n - 1, prev));
+    });
+  }, [n]);
+
+  const values = points.map((p) => p.value);
+  const axis = computeChartYAxis(values);
+
+  const left = 56;
+  const right = 14;
+  const top = 16;
+  const bottom = 28;
+  const plotW = Math.max(20, chartWidth - left - right);
+  const plotH = Math.max(20, height - top - bottom);
+
+  const xFor = (index: number) =>
+    n <= 1 ? left + plotW / 2 : left + (index / (n - 1)) * plotW;
+  const yFor = (value: number) =>
+    top + ((axis.max - value) / (axis.max - axis.min)) * plotH;
+
+  const zeroY = yFor(0);
+  const linePath = points
+    .map((point, index) => `${index === 0 ? 'M' : 'L'}${xFor(index).toFixed(2)} ${yFor(point.value).toFixed(2)}`)
+    .join(' ');
+  const areaPath =
+    n > 1
+      ? `${linePath} L${xFor(n - 1).toFixed(2)} ${zeroY.toFixed(2)} L${xFor(0).toFixed(2)} ${zeroY.toFixed(2)} Z`
+      : '';
+
+  const activeIndex = hoverIndex != null && hoverIndex >= 0 && hoverIndex < n ? hoverIndex : null;
+  const activePoint = activeIndex != null ? points[activeIndex] : null;
+  const activeX = activeIndex != null ? xFor(activeIndex) : 0;
+  const activeY = activePoint ? yFor(activePoint.value) : 0;
+
+  const tooltipLeft = Math.max(
+    8,
+    Math.min(Math.max(8, chartWidth - TOOLTIP_WIDTH - 8), activeX - TOOLTIP_WIDTH / 2),
+  );
+  const tooltipTop = activeY < 78 ? Math.min(height - 82, activeY + 12) : activeY - 76;
+
+  const firstDate = dates[0] ?? '';
+  const lastDate = dates[dates.length - 1] ?? '';
+  const chartSummary = `${seriesLabel}，${formatDateCN(firstDate)}至${formatDateCN(lastDate)}，共 ${n} 个自然日。期末累计 ${signedMoney(points[n - 1]?.value ?? 0)}，区间变动 ${signedMoney(points[n - 1]?.value ?? 0)}。`;
+
+  const clampIndex = (index: number) => Math.max(0, Math.min(n - 1, index));
+
+  const handlePointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (n === 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const localX = ((event.clientX - rect.left) / rect.width) * chartWidth;
+    if (localX < left - 12 || localX > left + plotW + 12) {
+      setHoverIndex(null);
+      return;
+    }
+    const ratio = n <= 1 ? 0 : Math.max(0, Math.min(1, (localX - left) / plotW));
+    setHoverIndex(clampIndex(Math.round(ratio * (n - 1))));
+  };
+
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (n === 0) return;
+    const last = n - 1;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      setHoverIndex(clampIndex(hoverIndex == null ? last - 1 : hoverIndex - 1));
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      setHoverIndex(clampIndex(hoverIndex == null ? last : hoverIndex + 1));
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      setHoverIndex(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      setHoverIndex(last);
+    } else if (event.key === 'Escape') {
+      setHoverIndex(null);
+    }
+  };
+
+  const maxXTicks = chartWidth < 420 ? 4 : chartWidth < 760 ? 6 : 8;
+  const xTicks = computeXTickIndices(n, maxXTicks);
+
+  return (
+    <div
+      ref={setNode}
+      role="group"
+      tabIndex={0}
+      data-testid="cumulative-chart"
+      aria-label={`累计走势图：${chartSummary} 使用左右方向键逐日查看数值。`}
+      className="relative mt-4 rounded-md"
+      onPointerMove={handlePointer}
+      onPointerDown={handlePointer}
+      onPointerLeave={() => setHoverIndex(null)}
+      onFocus={() => {
+        if (hoverIndex == null) setHoverIndex(n - 1);
+      }}
+      onBlur={() => setHoverIndex(null)}
+      onKeyDown={handleKeyDown}
+    >
+      <svg
+        width={chartWidth}
+        height={height}
+        viewBox={`0 0 ${chartWidth} ${height}`}
+        className="block max-w-full"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <defs>
+          <linearGradient
+            id={gradientId}
+            x1="0"
+            y1={top}
+            x2="0"
+            y2={top + plotH}
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor={color} stopOpacity="0.18" />
+            <stop offset="100%" stopColor={color} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+
+        {axis.ticks.map((tick) => {
+          const y = yFor(tick);
+          const isZero = tick === 0;
+          return (
+            <g key={tick}>
+              <line
+                x1={left}
+                x2={left + plotW}
+                y1={y}
+                y2={y}
+                stroke={isZero ? 'rgba(255,255,255,0.17)' : 'rgba(255,255,255,0.06)'}
+                strokeWidth={1}
+                shapeRendering="crispEdges"
+              />
+              <text
+                x={left - 8}
+                y={y}
+                textAnchor="end"
+                dominantBaseline="middle"
+                data-testid="cumulative-axis-tick"
+                data-axis-zero={isZero ? 'true' : undefined}
+                fontSize={11}
+                fill={isZero ? 'var(--ink-2)' : 'var(--ink-3)'}
+                fontFamily="var(--font-mono)"
+              >
+                {formatAxisMoney(tick)}
+              </text>
+            </g>
+          );
+        })}
+
+        {xTicks.map((index) => {
+          const anchor = n <= 1 ? 'middle' : index === 0 ? 'start' : index === n - 1 ? 'end' : 'middle';
+          return (
+            <text
+              key={index}
+              x={xFor(index)}
+              y={height - 8}
+              textAnchor={anchor}
+              fontSize={11}
+              fill="var(--ink-3)"
+              fontFamily="var(--font-mono)"
+            >
+              {dates[index]?.slice(5).replace('-', '/')}
+            </text>
+          );
+        })}
+
+        {areaPath && <path d={areaPath} fill={`url(#${gradientId})`} />}
+        {n > 1 && (
+          <path
+            d={linePath}
+            fill="none"
+            stroke={color}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+
+        {n > 0 && (
+          <circle
+            cx={xFor(n - 1)}
+            cy={yFor(points[n - 1].value)}
+            r={n === 1 ? 4.5 : 3.2}
+            fill="var(--surface-1)"
+            stroke={color}
+            strokeWidth={2}
+          />
+        )}
+
+        {activePoint && activeIndex != null && (
+          <g>
+            <line
+              x1={activeX}
+              x2={activeX}
+              y1={top}
+              y2={top + plotH}
+              stroke="rgba(255,255,255,0.26)"
+              strokeDasharray="3 3"
+            />
+            <circle cx={activeX} cy={activeY} r={5.5} fill="var(--surface-1)" stroke={color} strokeWidth={2} />
+            <circle cx={activeX} cy={activeY} r={2} fill={color} />
+          </g>
+        )}
+      </svg>
+
+      {activePoint && activeIndex != null && (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute z-10 w-[184px] rounded-md border border-line-strong bg-surface-3 px-3 py-2 shadow-lg"
+          style={{ left: tooltipLeft, top: Math.max(4, tooltipTop) }}
+        >
+          <div className="text-[11px] leading-none text-ink-3">{formatDateCN(activePoint.date)}</div>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 truncate text-[11px] text-ink-2">
+              <span
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: color }}
+                aria-hidden="true"
+              />
+              {seriesLabel}
+            </span>
+          </div>
+          <div className={cn('mt-1 font-mono text-[14px] font-medium tabular-nums', toneTextClass(activePoint.value))}>
+            {signedMoney(activePoint.value)}
+          </div>
+          <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+            <span className="text-ink-3">当日变动</span>
+            <span className={cn('font-mono tabular-nums', toneTextClass(activePoint.delta, 'text-ink-3'))}>
+              {activePoint.delta === 0 ? '无变动' : signedMoney(activePoint.delta)}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <p className="sr-only" aria-live="polite">
+        {activePoint
+          ? `${formatDateCN(activePoint.date)}，${seriesLabel} ${signedMoney(activePoint.value)}，当日变动 ${
+              activePoint.delta === 0 ? '无' : signedMoney(activePoint.delta)
+            }`
+          : ''}
+      </p>
+    </div>
+  );
+}
+
+export interface CumulativeChartPanelProps {
+  data: DashboardResponse;
+  from: string | null;
+  to: string | null;
+}
+
+export function CumulativeChartPanel({ data, from, to }: CumulativeChartPanelProps) {
+  useDisplayCurrency();
+  const [selectedSeries, setSelectedSeries] = useState<CumulativeSeriesKey | null>(null);
+  const chart = useMemo(() => buildDashboardChartData(data, from, to), [data, from, to]);
+
+  // Until cash flows exist, a flat zero cash line hides the trading result;
+  // show post-split trading P&L by default whenever there is trading activity.
+  const defaultSeries = useMemo<CumulativeSeriesKey>(() => {
+    const hasCashFlowActivity = data.cashFlows.some(
+      (row) => row.netCents !== 0 || row.costsCents !== 0 || row.payoutsCents !== 0,
+    );
+    if (hasCashFlowActivity) return 'cash';
+    if (data.dailyPnl.length > 0) return 'post';
+    return 'cash';
+  }, [data]);
+
+  const seriesKey = selectedSeries ?? defaultSeries;
+  const meta = SERIES_META[seriesKey];
+  const series = chart.series[seriesKey];
+  const tone = moneyTone(series.finalValue);
+  const hasChart = chart.hasData && series.points.length > 0;
+  const firstDate = chart.dates[0] ?? '';
+  const lastDate = chart.dates[chart.dates.length - 1] ?? '';
+
+  return (
+    <Panel
+      title="累计走势"
+      subtitle="连续日历轴"
+      actions={
+        <div className="max-w-full overflow-x-auto">
+          <SegmentedControl<CumulativeSeriesKey>
+            ariaLabel="累计走势口径"
+            value={seriesKey}
+            onChange={setSelectedSeries}
+            options={SERIES_OPTIONS}
+            size="sm"
+          />
+        </div>
+      }
+      className="overflow-hidden"
+    >
+      {!hasChart ? (
+        <EmptyState
+          compact
+          icon={<LineChart className="h-4 w-4" aria-hidden="true" />}
+          title="所选区间暂无走势数据"
+          description="调整日期范围，或导入 Tradovate 流水 / 记录成本与出金后，这里会生成连续累计曲线。"
+        />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+            <div className="min-w-0">
+              <div className="micro-label">期末累计 · {meta.label}</div>
+              <div
+                className={cn(
+                  'mt-1.5 font-mono text-[28px] leading-none tracking-tight tabular-nums sm:text-[34px]',
+                  toneTextClass(series.finalValue),
+                )}
+              >
+                {signedMoney(series.finalValue)}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <div>
+                <div className="micro-label text-right">区间变动</div>
+                <div
+                  className={cn(
+                    'mt-1 text-right font-mono text-sm tabular-nums',
+                    toneTextClass(series.periodChange),
+                  )}
+                >
+                  {signedMoney(series.periodChange)}
+                </div>
+              </div>
+              <Badge tone={tone} dot size="sm">
+                {tone === 'profit' ? '累计为正' : tone === 'loss' ? '累计为负' : '累计持平'}
+              </Badge>
+            </div>
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+            <span>{meta.description}</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono tabular-nums">
+              图表区间 {firstDate ? formatDateDot(firstDate) : '—'} – {lastDate ? formatDateDot(lastDate) : '—'}
+            </span>
+            {seriesKey !== 'cash' && data.summary.hasEstimatedDays && (
+              <Badge tone="warning" size="sm">
+                含估算日
+              </Badge>
+            )}
+          </div>
+
+          <CumulativeLineChart
+            key={seriesKey}
+            dates={chart.dates}
+            points={series.points}
+            color={meta.color}
+            seriesLabel={meta.label}
+          />
+        </>
+      )}
+    </Panel>
+  );
+}
