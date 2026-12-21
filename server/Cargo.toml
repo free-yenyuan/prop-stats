@@ -1,0 +1,14 @@
+[package]
+name = "propstats-server"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+description = "Local HTTP API server for PropStats development and QA"
+
+[[bin]]
+name = "propstats-server"
+path = "src/main.rs"
+
+[dependencies]
+propstats-core = { path = "../crates/propstats-core" }
+serde_json = "1"
