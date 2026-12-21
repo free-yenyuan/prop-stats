@@ -218,11 +218,14 @@ test.describe('Import (mock)', () => {
     const dashMain = page.locator('main');
     // Account is kept by rollback (no data), so the dashboard shows zeroed totals.
     await expect(dashMain.getByTestId('cash-net')).toHaveText('$0.00');
-    const perfPanel2 = dashMain.locator('[aria-label="交易业绩"]');
-    await expect(perfPanel2).toContainText(/交易天数\s*0\s*天/);
-    await expect(perfPanel2).not.toContainText('+$1,865.25');
-    await expect(perfPanel2).not.toContainText('+$1,678.72');
-    const watchRow2 = dashMain.getByRole('row', { name: /Import 50K/ });
+    const hero2 = dashMain.locator('section[aria-label="对账单：现金与交易业绩"]');
+    await expect(hero2).toContainText(/0\s*交易日/);
+    await expect(hero2).not.toContainText('+$1,865.25');
+    await expect(hero2).not.toContainText('+$1,678.72');
+    const watchRow2 = dashMain
+      .locator('a[href^="#/accounts/"]')
+      .filter({ hasText: /Import 50K/ })
+      .first();
     await expect(watchRow2).not.toContainText('$51,865.25');
     const activity2 = panel(page, '最近动态');
     // F-05 fix: mock now mirrors the backend — rolled-back import is "已回滚导入" with
@@ -260,11 +263,14 @@ test.describe('Import (mock)', () => {
     await waitForSettled(page);
     const dashAfter = page.locator('main');
     await expect(dashAfter.getByTestId('cash-net')).toHaveText('$0.00');
-    const perfPanel = dashAfter.locator('[aria-label="交易业绩"]');
-    await expect(perfPanel).toContainText('+$1,865.25');
-    await expect(perfPanel).toContainText('+$1,678.72');
-    await expect(perfPanel).toContainText(/交易天数\s*11\s*天/);
-    const watchRow = dashAfter.getByRole('row', { name: /Import 50K/ });
+    const heroAfter = dashAfter.locator('section[aria-label="对账单：现金与交易业绩"]');
+    await expect(heroAfter).toContainText('+$1,865.25');
+    await expect(heroAfter).toContainText('+$1,678.72');
+    await expect(heroAfter).toContainText(/11\s*交易日/);
+    const watchRow = dashAfter
+      .locator('a[href^="#/accounts/"]')
+      .filter({ hasText: /Import 50K/ })
+      .first();
     await expect(watchRow).toContainText('Funded');
     await expect(watchRow).toContainText('90%');
     await expect(watchRow).toContainText('$51,865.25');
@@ -366,12 +372,34 @@ test.describe('Import (mock)', () => {
     await waitForSettled(page);
     const dashMain = page.locator('main');
     await expect(dashMain.getByTestId('cash-net')).toHaveText('$0.00');
-    const perfPanel = dashMain.locator('[aria-label="交易业绩"]');
-    await expect(perfPanel).toContainText('含估算日');
-    await expect(perfPanel).toContainText('+$2,583.50');
-    await expect(perfPanel).toContainText(/交易天数\s*11\s*天/);
-    const watchRow = dashMain.getByRole('row', { name: /Perf Account/ });
+    const hero = dashMain.locator('section[aria-label="对账单：现金与交易业绩"]');
+    await expect(hero).toContainText('含估算日');
+    await expect(hero).toContainText('+$2,583.50');
+    await expect(hero).toContainText(/11\s*交易日/);
+    const watchRow = dashMain
+      .locator('a[href^="#/accounts/"]')
+      .filter({ hasText: /Perf Account/ })
+      .first();
     await expect(watchRow).toContainText('+$2,583.50');
+
+    // Phase 5 Tape: estimated rows carry a visible 估算 marker; the header hints at
+    // additional estimated days hidden beyond the default 8-row viewport.
+    const tape = panel(page, '每日盈亏 Tape');
+    const tapeRows = tape.getByTestId('tape-row');
+    await expect(tapeRows).toHaveCount(8);
+    await expect(tape.locator('[data-testid="tape-row"][data-estimated="true"]')).toHaveCount(8);
+    await expect(tape.getByTestId('tape-estimated-marker')).toHaveCount(8);
+    await expect(tapeRows.first()).toContainText('估算');
+    const estimatedHint = tape.getByTestId('tape-estimated-hint');
+    await expect(estimatedHint).toBeVisible();
+    await expect(estimatedHint).toContainText('含估算日');
+    await expect(estimatedHint).toContainText('展开查看');
+    await tape.getByRole('button', { name: /展开全部 11 天/ }).click();
+    await expect(tape.getByTestId('tape-row')).toHaveCount(11);
+    await expect(tape.locator('[data-testid="tape-row"][data-estimated="true"]')).toHaveCount(11);
+    await expect(tape.getByTestId('tape-estimated-marker')).toHaveCount(11);
+    await expect(estimatedHint).toContainText('滚动查看');
+    await expect(tape.getByRole('button', { name: /只看最近 8 天/ })).toBeVisible();
 
     await diag.attach(testInfo);
     diag.assertClean();

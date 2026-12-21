@@ -356,7 +356,7 @@ test.describe('Phase 3 regression fixes (mock)', () => {
     await main.getByTestId('cash-ledger-table').waitFor({ state: 'visible' }).catch(() => undefined);
     await navigateHash(page, '#/');
     await waitForSettled(page);
-    await main.getByRole('row', { name: /Apex 50K/ }).getByRole('link', { name: 'Apex 50K' }).click();
+    await main.locator('a[href^="#/accounts/"]').filter({ hasText: /Apex 50K/ }).first().click();
     await expect(page.getByRole('heading', { name: 'Apex 50K', level: 1 })).toBeVisible();
     await waitForSettled(page);
 
@@ -367,7 +367,11 @@ test.describe('Phase 3 regression fixes (mock)', () => {
     await expect(kpi).toContainText('到账出金 $900.00');
     await expect(kpi).toContainText('− 总成本 $174.00');
     await expect(kpi).toContainText(/=\s*已落袋\s*\+\$726\.00/);
-    await expect(kpi).toContainText('回本进度');
+    // Phase 5: ROI replaces the old payback progress block (726 / 174 = +417.2%).
+    await expect(kpi.getByTestId('roi-value')).toHaveText('+417.2%');
+    await expect(kpi.getByTestId('roi-value')).toHaveClass(/text-profit/);
+    await expect(kpi).toContainText('净收益 +$726.00 ÷ 成本 $174.00');
+    await expect(kpi).not.toContainText('回本');
     await expect(kpi).toContainText('到账出金（含在途）');
     await expect(kpi).toContainText('分成前 → 分成后交易净收益');
     await expect(kpi).toContainText('交易天数');

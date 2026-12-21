@@ -18,14 +18,18 @@
  *   cash-sheet-cost.png, cash-sheet-payout.png, cash-sheet-payout-paid.png,
  *   account-detail-split.png, account-detail-cash.png, account-detail-more.png,
  *   copy-account-sheet.png, command-palette.png, accounts-status-menu.png,
- *   settings-sync-sheet.png, settings-currency.png, dashboard-cny.png,
+ *   settings-sync-sheet.png, settings-currency.png (auto FX 6.7084), dashboard-cny.png,
  *   import-preview.png, import-receipt.png, import-duplicates.png
+ *   + 1440 FX states: settings-fx-manual.png, dashboard-cny-manual.png, settings-fx-error.png
  *   + 1440/import-rules-expanded.png, 1440/import-new-firm-sheet.png,
+ *   + 1440 ROI states: dashboard-roi-none.png, dashboard-multi-firm-roi.png (+300.0%)
  *   + 768/toast-sheet.png (F-01: top-center toast while the 新建账号 sheet is open)
  * Notes: accounts.png at 768 shows the card fallback; account-detail.png at 768 shows the
- * daily P&L card fallback; settings-currency.png & dashboard-cny.png are captured in CNY.
- * import-new-firm-sheet.png is captured from a fresh mock state through the real in-page
- * 新建机构 flow (no firm pre-seeded); import-duplicates.png shows the Phase 4 neutral state.
+ * daily P&L card fallback; settings-currency.png & dashboard-cny.png are captured in CNY
+ * with a route-stubbed auto FX fetch (1 USD = 6.7084 CNY); import-new-firm-sheet.png is
+ * captured from a fresh mock state through the real in-page 新建机构 flow; import-duplicates.png
+ * shows the neutral 无新增记录 state. Start the dev server with VITE_FX_AUTO=0 for the
+ * deterministic default-then-fetch flow.
  *
  * After seeding the demo through the real UI (click 载入示例数据) and extracting the
  * account id, the script adds a cost + paid payout + pending payout through the dev mock
@@ -652,19 +656,36 @@ async function main() {
   }
 
   /* ------------------------------------------------------------------ */
-  /* Phase D: display currency CNY (settings panel + dashboard)          */
+  /* Phase D: display currency CNY + auto FX (settings panel + dashboard) */
   /* ------------------------------------------------------------------ */
   if (!IS_HTTP) {
     try {
+      const FX_PRIMARY = /^https:\/\/open\.er-api\.com\/v6\/latest\/USD$/;
+      const FX_JSDELIVR =
+        /^https:\/\/cdn\.jsdelivr\.net\/npm\/@fawazahmed0\/currency-api@latest\/v1\/currencies\/usd\.json$/;
+      const FX_FRANKFURTER = /^https:\/\/api\.frankfurter\.app\/latest\?from=USD&to=CNY$/;
+      let fxMode = 'primary';
+      const fxJson = (body) => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+      const PRIMARY_OK = { result: 'success', base_code: 'USD', time_last_update_utc: 'Mon, 21 Dec 2026 09:00:00 +0000', rates: { CNY: 6.708389 } };
+      const INVALID = { result: 'error', base_code: 'USD', rates: {} };
+      const handler = (okBody) => async (route) => {
+        await route.fulfill(fxJson(fxMode === 'fail' ? INVALID : okBody));
+      };
+      await page.route(FX_PRIMARY, handler(PRIMARY_OK));
+      await page.route(FX_JSDELIVR, handler({ date: '2026-12-20', usd: { cny: 6.71234 } }));
+      await page.route(FX_FRANKFURTER, handler({ base: 'USD', date: '2026-12-19', rates: { CNY: 6.7 } }));
+
       for (const viewport of VIEWPORTS) {
         currentViewport = viewport;
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await go('/settings');
         const currencyPanel = page.getByTestId('currency-panel');
         await currencyPanel.waitFor({ state: 'visible', timeout: 8000 });
-        // Switch to CNY through the settings panel (viewport-independent control).
+        // Switch to CNY through the settings panel, then fetch the auto rate (6.7084).
         await currencyPanel.getByRole('radio', { name: /CNY/ }).click();
-        await page.waitForTimeout(250);
+        await currencyPanel.getByRole('button', { name: '立即更新' }).click();
+        await page.getByTestId('fx-current-rate').filter({ hasText: '1 USD = 6.7084 CNY' }).waitFor({ state: 'visible', timeout: 10_000 });
+        await page.waitForTimeout(350);
         await snap('settings-currency', { fullPage: true });
 
         await go('/');
@@ -675,6 +696,34 @@ async function main() {
         await page.getByTestId('currency-panel').getByRole('radio', { name: /USD/ }).click();
         await page.waitForTimeout(200);
       }
+
+      // Extra 1440 FX states: manual override + auto-refresh failure warning.
+      currentViewport = VIEWPORTS[0];
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await go('/settings');
+      let panel = page.getByTestId('currency-panel');
+      await panel.getByRole('radio', { name: /CNY/ }).click();
+      await panel.getByLabel('参考汇率').fill('7.25');
+      await panel.getByRole('button', { name: '应用汇率' }).click();
+      await page.getByTestId('fx-mode-badge').filter({ hasText: '手动汇率 · 已暂停自动更新' }).waitFor({ state: 'visible', timeout: 8000 });
+      await page.waitForTimeout(250);
+      await snap('settings-fx-manual', { fullPage: true });
+      await go('/');
+      await snap('dashboard-cny-manual', { fullPage: true });
+
+      await go('/settings');
+      panel = page.getByTestId('currency-panel');
+      fxMode = 'fail';
+      await panel.getByRole('button', { name: '恢复自动汇率' }).click();
+      await page.getByTestId('fx-rate-error').waitFor({ state: 'visible', timeout: 10_000 }).catch(() => undefined);
+      await page.waitForTimeout(350);
+      await snap('settings-fx-error', { fullPage: true });
+      fxMode = 'primary';
+      await page.unroute(FX_PRIMARY);
+      await page.unroute(FX_JSDELIVR);
+      await page.unroute(FX_FRANKFURTER);
+      await page.getByTestId('currency-panel').getByRole('radio', { name: /USD/ }).click().catch(() => undefined);
+      await page.evaluate(() => localStorage.removeItem('propstats.currency.v1'));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       failed.push({ width: 0, name: 'currency-states', error: message });
@@ -801,6 +850,60 @@ async function main() {
       const message = err instanceof Error ? err.message : String(err);
       failed.push({ width: 0, name: 'import-states', error: message });
       log(`FAILED import preview/receipt/duplicates states: ${message}`);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Phase E: ROI states (fresh demo — no costs, then +300% / 2 firms)   */
+  /* ------------------------------------------------------------------ */
+  if (!IS_HTTP) {
+    try {
+      phase = 'roi-states-setup';
+      currentViewport = VIEWPORTS[0];
+      await page.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
+      await resetMock(page);
+      await go('/');
+      const seedBtn = page.getByRole('button', { name: /载入示例数据/ }).first();
+      await seedBtn.waitFor({ state: 'visible', timeout: 8000 });
+      await seedBtn.click();
+      await page.getByTestId('cash-net').waitFor({ state: 'visible', timeout: 10_000 });
+      await waitForSettled(page);
+      // ROI — (no costs) and hidden cost-net lines.
+      await snap('dashboard-roi-none', { fullPage: true });
+
+      // Cost $500 + paid $2,000 -> net +$1,500 -> ROI +300.0%, plus a second firm strip (ROI —).
+      const accounts = await getAccounts(page);
+      const accId = accounts[0]?.id;
+      if (!accId) throw new Error('ROI state: no account id');
+      await page.evaluate(async (id) => {
+        const mock = await import('/src/lib/mock.ts');
+        await mock.mockDispatch('save_cost', {
+          accountId: id,
+          category: 'reset',
+          amountCents: 50000,
+          incurredOn: '2026-12-05',
+          note: '重置费用',
+        });
+        await mock.mockDispatch('save_payout', {
+          accountId: id,
+          requestedOn: '2026-12-14',
+          status: 'paid',
+          paidOn: '2026-12-18',
+          grossCents: 200000,
+          netCents: 200000,
+          note: '首次出金',
+        });
+        await mock.mockDispatch('save_firm', { name: 'Second Firm', defaultSplitBps: 8000, notes: '' });
+      }, accId);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForApp(page);
+      await page.getByTestId('cash-net').waitFor({ state: 'visible', timeout: 10_000 });
+      await waitForSettled(page);
+      await snap('dashboard-multi-firm-roi', { fullPage: true });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      failed.push({ width: 0, name: 'roi-states', error: message });
+      log(`FAILED ROI states: ${message}`);
     }
   }
 

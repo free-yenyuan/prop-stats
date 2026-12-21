@@ -3,7 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
 import { ToastProvider } from './components/ui/Toast';
-import { useDisplayCurrency } from './lib/currency';
+import { ensureDailyFxRate, useDisplayCurrency } from './lib/currency';
 import AccountDetailPage from './pages/AccountDetailPage';
 import AccountsPage from './pages/AccountsPage';
 import CashPage from './pages/CashPage';
@@ -19,6 +19,21 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.displayCurrency = currency.code;
   }, [currency.code]);
+
+  // Refresh the CNY reference rate at most once per local day (auto mode only).
+  // Hourly tick + window focus catch day rollover while the app stays open.
+  useEffect(() => {
+    const tick = () => {
+      void ensureDailyFxRate();
+    };
+    tick();
+    const id = window.setInterval(tick, 60 * 60 * 1000);
+    window.addEventListener('focus', tick);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', tick);
+    };
+  }, []);
 
   return (
     <div data-display-currency={currency.code} className="min-h-screen">

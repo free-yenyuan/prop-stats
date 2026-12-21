@@ -48,15 +48,45 @@ const SERIES_META: Record<CumulativeSeriesKey, SeriesMeta> = {
   },
   post: {
     label: '交易累计 · 分成后',
-    color: '#43D19A',
+    color: '#8FD3D0',
     description: '每账户每日按当日分成比例折算后的交易净收益累计',
   },
 };
 
 const SERIES_OPTIONS: ReadonlyArray<SegmentedOption<CumulativeSeriesKey>> = [
-  { value: 'cash', label: '现金累计' },
-  { value: 'pre', label: '交易累计 · 分成前' },
-  { value: 'post', label: '交易累计 · 分成后' },
+  {
+    value: 'cash',
+    label: '现金累计',
+    icon: (
+      <span
+        className="h-1.5 w-1.5 rounded-full"
+        style={{ backgroundColor: SERIES_META.cash.color }}
+        aria-hidden="true"
+      />
+    ),
+  },
+  {
+    value: 'pre',
+    label: '交易累计 · 分成前',
+    icon: (
+      <span
+        className="h-1.5 w-1.5 rounded-full"
+        style={{ backgroundColor: SERIES_META.pre.color }}
+        aria-hidden="true"
+      />
+    ),
+  },
+  {
+    value: 'post',
+    label: '交易累计 · 分成后',
+    icon: (
+      <span
+        className="h-1.5 w-1.5 rounded-full"
+        style={{ backgroundColor: SERIES_META.post.color }}
+        aria-hidden="true"
+      />
+    ),
+  },
 ];
 
 function useElementWidth(): [(node: HTMLDivElement | null) => void, number] {
@@ -96,7 +126,7 @@ function CumulativeLineChart({ dates, points, color, seriesLabel }: CumulativeLi
 
   const n = points.length;
   const chartWidth = measuredWidth > 0 ? measuredWidth : 640;
-  const height = chartWidth < 560 ? 212 : 250;
+  const height = chartWidth < 420 ? 240 : 300;
 
   useEffect(() => {
     setHoverIndex((prev) => {
@@ -325,7 +355,7 @@ function CumulativeLineChart({ dates, points, color, seriesLabel }: CumulativeLi
               {seriesLabel}
             </span>
           </div>
-          <div className={cn('mt-1 font-mono text-[14px] font-medium tabular-nums', toneTextClass(activePoint.value))}>
+          <div className={cn('mt-1 font-mono text-[14px] font-medium tabular-nums text-ink')}>
             {signedMoney(activePoint.value)}
           </div>
           <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
@@ -352,9 +382,10 @@ export interface CumulativeChartPanelProps {
   data: DashboardResponse;
   from: string | null;
   to: string | null;
+  className?: string;
 }
 
-export function CumulativeChartPanel({ data, from, to }: CumulativeChartPanelProps) {
+export function CumulativeChartPanel({ data, from, to, className }: CumulativeChartPanelProps) {
   useDisplayCurrency();
   const [selectedSeries, setSelectedSeries] = useState<CumulativeSeriesKey | null>(null);
   const chart = useMemo(() => buildDashboardChartData(data, from, to), [data, from, to]);
@@ -377,11 +408,14 @@ export function CumulativeChartPanel({ data, from, to }: CumulativeChartPanelPro
   const hasChart = chart.hasData && series.points.length > 0;
   const firstDate = chart.dates[0] ?? '';
   const lastDate = chart.dates[chart.dates.length - 1] ?? '';
+  const seriesValues = series.points.map((point) => point.value);
+  const highValue = seriesValues.length > 0 ? Math.max(...seriesValues) : 0;
+  const lowValue = seriesValues.length > 0 ? Math.min(...seriesValues) : 0;
 
   return (
     <Panel
       title="累计走势"
-      subtitle="连续日历轴"
+      subtitle="连续日历轴 · 按当前区间累计"
       actions={
         <div className="max-w-full overflow-x-auto">
           <SegmentedControl<CumulativeSeriesKey>
@@ -393,7 +427,7 @@ export function CumulativeChartPanel({ data, from, to }: CumulativeChartPanelPro
           />
         </div>
       }
-      className="overflow-hidden"
+      className={cn('h-full overflow-hidden', className)}
     >
       {!hasChart ? (
         <EmptyState
@@ -406,28 +440,26 @@ export function CumulativeChartPanel({ data, from, to }: CumulativeChartPanelPro
         <>
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div className="min-w-0">
-              <div className="micro-label">期末累计 · {meta.label}</div>
               <div
-                className={cn(
-                  'mt-1.5 font-mono text-[28px] leading-none tracking-tight tabular-nums sm:text-[34px]',
-                  toneTextClass(series.finalValue),
-                )}
+                data-testid="chart-series-label"
+                className="micro-label inline-flex items-center gap-1.5"
+                style={{ color: meta.color }}
+              >
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: meta.color }}
+                  aria-hidden="true"
+                />
+                期末累计 · {meta.label}
+              </div>
+              <div
+                data-testid="chart-final-value"
+                className="mt-1.5 font-mono text-[28px] leading-none tracking-tight text-ink tabular-nums sm:text-[34px]"
               >
                 {signedMoney(series.finalValue)}
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <div>
-                <div className="micro-label text-right">区间变动</div>
-                <div
-                  className={cn(
-                    'mt-1 text-right font-mono text-sm tabular-nums',
-                    toneTextClass(series.periodChange),
-                  )}
-                >
-                  {signedMoney(series.periodChange)}
-                </div>
-              </div>
+            <div className="flex items-center gap-2">
               <Badge tone={tone} dot size="sm">
                 {tone === 'profit' ? '累计为正' : tone === 'loss' ? '累计为负' : '累计持平'}
               </Badge>
@@ -454,6 +486,30 @@ export function CumulativeChartPanel({ data, from, to }: CumulativeChartPanelPro
             color={meta.color}
             seriesLabel={meta.label}
           />
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line pt-2.5 text-[11px] text-ink-3">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: meta.color }}
+                aria-hidden="true"
+              />
+              实线：{meta.label} · 阴影：相对零线
+            </span>
+            <span className="font-mono tabular-nums">
+              {chart.dates.length} 个自然日 · ← → 逐日查看
+            </span>
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-3">
+            <span>
+              区间高点{' '}
+              <span className="font-mono text-ink-2 tabular-nums">{signedMoney(highValue)}</span>
+            </span>
+            <span>
+              区间低点{' '}
+              <span className="font-mono text-ink-2 tabular-nums">{signedMoney(lowValue)}</span>
+            </span>
+          </div>
         </>
       )}
     </Panel>

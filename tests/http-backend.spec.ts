@@ -270,11 +270,15 @@ test.describe('Real backend E2E @http', () => {
     await waitForSettled(page);
     const dashMain = page.locator('main');
     await expect(dashMain.getByTestId('cash-net')).toHaveText('$0.00');
-    const perfPanel = dashMain.locator('[aria-label="交易业绩"]');
-    await expect(perfPanel).toContainText('+$1,865.25');
-    await expect(perfPanel).toContainText('+$1,678.72');
-    await expect(perfPanel).toContainText(/交易天数\s*11\s*天/);
-    const watchRow = dashMain.getByRole('row', { name: /HTTP Import 50K/ });
+    const hero = dashMain.locator('section[aria-label="对账单：现金与交易业绩"]');
+    await expect(hero).toContainText('+$1,865.25');
+    await expect(hero).toContainText('+$1,678.72');
+    await expect(hero).toContainText(/11\s*交易日/);
+    await expect(dashMain.getByTestId('cash-roi')).toHaveText('—');
+    const watchRow = dashMain
+      .locator('a[href^="#/accounts/"]')
+      .filter({ hasText: /HTTP Import 50K/ })
+      .first();
     await expect(watchRow).toContainText('$51,865.25');
     await expect(watchRow).toContainText('Funded');
     await expect(watchRow).toContainText('90%');
@@ -352,9 +356,9 @@ test.describe('Real backend E2E @http', () => {
     await waitForSettled(page);
     const dashMain2 = page.locator('main');
     await expect(dashMain2.getByTestId('cash-net')).toHaveText('$0.00');
-    const perfPanel2 = dashMain2.locator('[aria-label="交易业绩"]');
-    await expect(perfPanel2).toContainText(/交易天数\s*0\s*天/);
-    await expect(perfPanel2).not.toContainText('+$1,865.25');
+    const hero2 = dashMain2.locator('section[aria-label="对账单：现金与交易业绩"]');
+    await expect(hero2).toContainText(/0\s*交易日/);
+    await expect(hero2).not.toContainText('+$1,865.25');
     const activity = panel(page, '最近动态');
     await expect(activity).toContainText('已回滚导入');
     await expect(activity).not.toContainText('+$1,865.25');
@@ -396,13 +400,17 @@ test.describe('Real backend E2E @http', () => {
     await waitForSettled(page);
 
     await expect(main.getByTestId('cash-net')).toHaveText('$0.00');
-    const perf = main.locator('[aria-label="交易业绩"]');
-    await expect(perf).toContainText('+$1,865.25');
-    await expect(perf).toContainText('+$1,678.72');
-    await expect(perf).toContainText(/交易天数\s*11\s*天/);
-    await expect(perf).toContainText(/盈利天数\s*7\s*天/);
-    await expect(perf).toContainText(/亏损天数\s*4\s*天/);
-    const apexRow = main.getByRole('row', { name: /Apex 50K/ });
+    await expect(main.getByTestId('cash-roi')).toHaveText('—');
+    const hero = main.locator('section[aria-label="对账单：现金与交易业绩"]');
+    await expect(hero).toContainText('+$1,865.25');
+    await expect(hero).toContainText('+$1,678.72');
+    await expect(hero).toContainText(/11\s*交易日/);
+    await expect(hero).toContainText(/7\s*盈/);
+    await expect(hero).toContainText(/4\s*亏/);
+    const apexRow = main
+      .locator('a[href^="#/accounts/"]')
+      .filter({ hasText: /Apex 50K/ })
+      .first();
     await expect(apexRow).toContainText('Apex Trader Funding');
     await expect(apexRow).toContainText('Funded');
     await expect(apexRow).toContainText('90%');
@@ -455,6 +463,10 @@ test.describe('Real backend E2E @http', () => {
     await expect(kpi).toContainText(/\+?\$1,865\.25\s*→\s*\+\$1,678\.72/);
     await expect(kpi).toContainText(/11\s*个交易日（盈利 7 \/ 亏损 4）/);
     await expect(kpi).toContainText(/Tradovate 余额\s*\$51,865\.25/);
+    // Phase 5 ROI replaces 回本; no costs yet -> — with caption.
+    await expect(kpi.getByTestId('roi-value')).toHaveText('—');
+    await expect(kpi).toContainText('暂无成本投入，无法计算 ROI');
+    expect(await page.evaluate(() => document.body.textContent ?? '')).not.toContain('回本');
 
     // Display currency CNY toggle on real data: ¥13,429.80 / ¥12,086.78 / ¥373,429.80,
     // while the API keeps returning USD cents; switching back restores exact USD.
@@ -475,32 +487,30 @@ test.describe('Real backend E2E @http', () => {
 
     await navigateHash(page, '#/');
     await waitForSettled(page);
-    await expect(main).toContainText('显示 CNY · 1 USD = 7.2 CNY · 账本以 USD 记账');
-    const perfCny = main.locator('[aria-label="交易业绩"]');
-    await expect(perfCny).toContainText('+¥13,429.80');
-    await expect(perfCny).toContainText('+¥12,086.78');
-    const apexCnyRow = main.getByRole('row', { name: /Apex 50K/ });
+    await expect(main).toContainText('显示 CNY · 1 USD = 7.2 CNY · 默认备用汇率 · 账本以 USD 记账');
+    const heroCny = main.locator('section[aria-label="对账单：现金与交易业绩"]');
+    await expect(heroCny).toContainText('+¥13,429.80');
+    await expect(heroCny).toContainText('+¥12,086.78');
+    const apexCnyRow = main
+      .locator('a[href^="#/accounts/"]')
+      .filter({ hasText: /Apex 50K/ })
+      .first();
     await expect(apexCnyRow).toContainText('+¥13,429.80');
     await expect(apexCnyRow).toContainText('¥373,429.80');
-    // Axis zero ticks follow CNY (¥0) while the ledger stays USD.
+    // Cumulative axis zero tick follows CNY (¥0) while the ledger stays USD.
     const cnyCumulativeZero = main.locator('[data-testid="cumulative-axis-tick"][data-axis-zero="true"]');
     await expect(cnyCumulativeZero).toHaveCount(1);
     await expect(cnyCumulativeZero).toHaveText('¥0');
-    const cnyDailyZero = main.locator(
-      '[data-testid="daily-pnl-chart"] [data-testid="daily-axis-tick"][data-axis-zero="true"]',
-    );
-    await expect(cnyDailyZero).toHaveCount(1);
-    await expect(cnyDailyZero).toHaveText('¥0');
 
     await topCurrency.getByRole('button', { name: 'USD' }).click();
-    await expect(perfCny).toContainText('+$1,865.25');
-    await expect(perfCny).toContainText('+$1,678.72');
-    const apexUsdRow = main.getByRole('row', { name: /Apex 50K/ });
+    await expect(heroCny).toContainText('+$1,865.25');
+    await expect(heroCny).toContainText('+$1,678.72');
+    const apexUsdRow = main
+      .locator('a[href^="#/accounts/"]')
+      .filter({ hasText: /Apex 50K/ })
+      .first();
     await expect(apexUsdRow).toContainText('$51,865.25');
     await expect(main.locator('[data-testid="cumulative-axis-tick"][data-axis-zero="true"]')).toHaveText('$0');
-    await expect(
-      main.locator('[data-testid="daily-pnl-chart"] [data-testid="daily-axis-tick"][data-axis-zero="true"]'),
-    ).toHaveText('$0');
     const dashUsd = await api<{ summary: { preSplitPnlCents: number; afterSplitPnlCents: number } }>(
       request,
       'get_dashboard',
@@ -706,6 +716,11 @@ test.describe('Real backend E2E @http', () => {
     await expect(kpi).toContainText(/已到账部分申请毛额\s*\$600\.00/);
     await expect(kpi).toContainText(/分成后净收益（扣成本）\s*\+\$90\.00/);
     await expect(kpi).toContainText(/总成本\s*\$250\.00/);
+    // Phase 5 ROI on real data: cashNet 25000 / costs 25000 = +100.0% (no 回本 term).
+    await expect(kpi.getByTestId('roi-value')).toHaveText('+100.0%');
+    await expect(kpi.getByTestId('roi-value')).toHaveClass(/text-profit/);
+    await expect(kpi).toContainText('净收益 +$250.00 ÷ 成本 $250.00');
+    await expect(kpi).not.toContainText('回本');
 
     // API reconciliation for the new account (source of truth).
     const apiDetail = await api<{
@@ -785,6 +800,8 @@ test.describe('Real backend E2E @http', () => {
     await navigateHash(page, '#/');
     await waitForSettled(page);
     await expect(page.locator('main').getByTestId('cash-net')).toHaveText('+$250.00');
+    await expect(page.locator('main').getByTestId('cash-roi')).toHaveText('+100.0%');
+    await expect(page.locator('main')).toContainText('净收益 +$250.00 ÷ 成本 $250.00');
 
     // Cleanup: remove the test account (cascades costs/payouts/manual P&L).
     await api(request, 'delete_account', { accountId });

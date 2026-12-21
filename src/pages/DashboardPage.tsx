@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
-import { PageHeader, useToast } from '@/components/ui';
+import { useToast } from '@/components/ui';
 import { api } from '@/lib/api';
-import { formatCnyRate, useDisplayCurrency } from '@/lib/currency';
+import { formatCnyRate, fxRateSourceLabel, useDisplayCurrency } from '@/lib/currency';
 import {
   LEDGER_INVALIDATION,
   QUERY_KEYS,
@@ -54,24 +54,31 @@ export default function DashboardPage() {
   const bootstrapFailed = Boolean(bootstrap.error) && !bootstrap.data;
   const hasAccounts = (bootstrap.data?.counts.accounts ?? 0) > 0;
 
+  const fxMeta =
+    currency.code === 'CNY'
+      ? `显示 CNY · 1 USD = ${formatCnyRate(currency.cnyRateX10000)} CNY · ${fxRateSourceLabel(currency)} · 账本以 USD 记账`
+      : '金额单位 USD';
+
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1480px] pb-10">
-      <PageHeader
-        eyebrow="OVERVIEW · 总览"
-        title="收益总览"
-        subtitle="从交易表现到实际落袋，按区间核对交易盈亏、成本与出金，看清哪个账号真正在赚钱。"
-        meta={
-          <>
-            <span>
-              {currency.code === 'CNY'
-                ? `显示 CNY · 1 USD = ${formatCnyRate(currency.cnyRateX10000)} CNY · 账本以 USD 记账`
-                : '金额单位 USD'}
+    <div className="mx-auto w-full min-w-0 max-w-[1480px] pb-8">
+      <header className="mb-2.5 border-b border-line pb-2.5">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1.5">
+          <div className="min-w-0">
+            <div className="micro-label text-accent">TRADING DESK · OVERVIEW</div>
+            <h1 className="mt-0.5 text-[20px] leading-tight font-semibold tracking-tight text-ink sm:text-[22px]">
+              交易台总览
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-3 sm:justify-end">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-profit" aria-hidden="true" />
+              {fxMeta}
             </span>
             <span aria-hidden="true">·</span>
-            <span>账号观察与最近动态为历史累计 / 最新记录</span>
-          </>
-        }
-      />
+            <span>账号与动态不随区间变化</span>
+          </div>
+        </div>
+      </header>
 
       {bootstrapLoading ? (
         <DashboardSkeleton includeFilter />
@@ -87,7 +94,9 @@ export default function DashboardPage() {
           />
         </>
       ) : (
-        <DashboardOnboarding seeding={seeding} onSeedDemo={handleSeedDemo} />
+        <div className="mt-4">
+          <DashboardOnboarding seeding={seeding} onSeedDemo={handleSeedDemo} />
+        </div>
       )}
     </div>
   );

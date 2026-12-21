@@ -202,12 +202,15 @@ test.describe('Import Phase 4 — in-page firm, clean post-commit, neutral dupli
     await navigateHash(page, '#/');
     await waitForSettled(page);
     const dash = page.locator('main');
-    const watchRow = dash.getByRole('row', { name: /Atlas 50K/ });
+    const watchRow = dash
+      .locator('a[href^="#/accounts/"]')
+      .filter({ hasText: /Atlas 50K/ })
+      .first();
     await expect(watchRow).toContainText('Atlas Funding');
     await expect(watchRow).toContainText('88%');
     await expect(watchRow).toContainText('+$1,865.25');
     await expect(watchRow).toContainText('$51,865.25');
-    await expect(dash.locator('[aria-label="交易业绩"]')).toContainText('+$1,865.25');
+    await expect(dash.locator('section[aria-label="对账单：现金与交易业绩"]')).toContainText('+$1,865.25');
 
     await diag.attach(testInfo);
     diag.assertClean();

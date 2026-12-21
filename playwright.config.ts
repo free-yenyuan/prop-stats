@@ -6,8 +6,9 @@ import { defineConfig } from '@playwright/test';
  *
  * Default profile — in-browser mock mode (no backend needed):
  *   npx playwright test --project=chrome-mock
- *   -> Vite dev server on http://127.0.0.1:5173 with VITE_API_MODE unset,
- *      reuses an already-running dev server on 5173 if there is one.
+ *   -> Playwright starts its own Vite dev server on http://127.0.0.1:5173
+ *      with VITE_API_MODE unset and VITE_FX_AUTO=0 (no live FX network calls;
+ *      the daily auto-rate tests stub the 3 provider URLs explicitly).
  *
  * Second profile — real HTTP backend (`server` binary on 127.0.0.1:8787):
  *   PW_API_MODE=http npx playwright test --project=chrome-http
@@ -48,17 +49,22 @@ const inheritedEnv: Record<string, string> = Object.fromEntries(
 );
 
 const frontendServer = {
-  command: `npm run dev -- --host 127.0.0.1 --port ${APP_PORT}${IS_HTTP ? ' --bypass-lock' : ''}`,
+  command: `npm run dev -- --host 127.0.0.1 --port ${APP_PORT} --strictPort${IS_HTTP ? ' --bypass-lock' : ''}`,
   url: BASE_URL,
-  // Mock profile reuses an already-running dev server (fast local loop).
-  // HTTP profile always starts its own server on a separate port.
-  reuseExistingServer: !IS_HTTP,
+  // Both profiles start their own dev server so the deterministic env below
+  // (VITE_FX_AUTO=0) is always in effect and tests never depend on a server
+  // started by another track.
+  reuseExistingServer: false,
   timeout: 120_000,
   env: {
     ...inheritedEnv,
     // Explicitly empty in mock mode so a stray VITE_API_MODE=http in the
     // parent shell cannot switch the app away from the mock adapter.
     VITE_API_MODE: IS_HTTP ? 'http' : '',
+    // Disable App.tsx's mount/hourly/focus auto FX refresh in tests so the
+    // default 7.2 fallback is deterministic; FX E2E tests stub provider URLs
+    // and trigger refreshes through the UI.
+    VITE_FX_AUTO: '0',
   },
   stdout: 'ignore' as const,
   stderr: 'pipe' as const,
