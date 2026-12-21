@@ -7,7 +7,7 @@ import { AlertTriangle, CircleAlert, CircleCheck, Clock3 } from 'lucide-react';
 import { Badge, Skeleton } from '@/components/ui';
 import { cn, formatMoney } from '@/lib/format';
 import type { ImportPreviewResponse } from '@/lib/types';
-import { formatPeriod, signedToneClass } from './importTypes';
+import { formatPeriod, isNoNewRowsOnly, signedToneClass } from './importTypes';
 
 function SummaryTile({
   label,
@@ -50,6 +50,7 @@ export function PreviewSummary({ preview, fileCount, warnings, fresh }: PreviewS
   const errorCount = t.errorRows + preview.errors.length;
   const blockCount = preview.blockingReasons.length;
   const committable = preview.canCommit && fresh;
+  const noNewRowsOnly = !preview.canCommit && isNoNewRowsOnly(preview.blockingReasons);
   const warningRows = Array.from(new Set([...preview.errors, ...warnings]));
 
   return (
@@ -59,6 +60,10 @@ export function PreviewSummary({ preview, fileCount, warnings, fresh }: PreviewS
           {committable ? (
             <Badge tone="profit" dot>
               可以提交导入
+            </Badge>
+          ) : noNewRowsOnly ? (
+            <Badge tone="neutral" dot>
+              无新增记录
             </Badge>
           ) : preview.canCommit && !fresh ? (
             <Badge tone="info" dot>

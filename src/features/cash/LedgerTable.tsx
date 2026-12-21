@@ -1,11 +1,12 @@
 import {
   AlertTriangle,
   ArrowDownToLine,
+  CheckCircle2,
   Pencil,
   Receipt,
   Trash2,
 } from 'lucide-react';
-import { Badge, IconButton, Tooltip } from '@/components/ui';
+import { Badge, Button, IconButton, Tooltip } from '@/components/ui';
 import { useDisplayCurrency } from '@/lib/currency';
 import { useMediaQuery } from '@/lib/hooks';
 import {
@@ -36,6 +37,7 @@ export interface LedgerTableProps {
   onEditCost: (cost: CostEntry) => void;
   onDeleteCost: (cost: CostEntry) => void;
   onEditPayout: (payout: PayoutEntry) => void;
+  onMarkPayoutPaid: (payout: PayoutEntry) => void;
   onDeletePayout: (payout: PayoutEntry) => void;
 }
 
@@ -82,50 +84,46 @@ function CostAmount({ cost }: { cost: CostEntry }) {
     <div className="flex flex-col items-end">
       <span
         className={cn(
-          'font-mono text-[13.5px] font-medium tabular-nums',
+          'font-mono text-[13.5px] leading-[1.3] font-medium tabular-nums',
           isRefund ? 'text-profit' : 'text-loss',
         )}
       >
         {formatSignedMoney(costCashFlowCents(cost))}
       </span>
-      <span className="mt-0.5 text-[11px] text-ink-3">
+      <span className="mt-0.5 text-[11px] leading-4 text-ink-3">
         {isRefund ? '返还 · 冲减成本' : '计入成本'}
       </span>
     </div>
   );
 }
 
-function PayoutVariance({
-  payout,
-  compact = false,
-}: {
-  payout: PayoutEntry;
-  compact?: boolean;
-}) {
+function PayoutMeta({ payout }: { payout: PayoutEntry }) {
+  if (payout.status !== 'paid') {
+    return (
+      <div className="mt-0.5 text-right text-[11px] leading-4 text-ink-3">
+        {payout.status === 'pending' ? '待到账 · 计入在途' : '已取消 · 不计入统计'}
+      </div>
+    );
+  }
+
   const diff = payoutVarianceCents(payout);
-  if (diff === null) return null;
   const variance = hasPayoutVariance(payout);
   const ratio = payoutActualRatioBps(payout) ?? payout.actualRatioBps;
 
   return (
-    <div
-      className={cn(
-        'flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]',
-        compact ? 'justify-end' : 'mt-0.5 justify-end',
-      )}
-    >
+    <div className="mt-0.5 flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-[11px] leading-4">
       {ratio !== null && (
         <span className="text-ink-3">
           比例 <span className="font-mono tabular-nums text-ink-2">{formatPercentBps(ratio, 2)}</span>
         </span>
       )}
-      {variance ? (
+      {diff === null ? null : variance ? (
         <Tooltip
           content={`实际到账与预计到账（${formatMoney(payout.expectedNetCents)}，按 ${formatSplitRate(payout.expectedSplitBps)} 估算）相差 ${formatSignedMoney(diff)}。`}
         >
           <span
             tabIndex={0}
-            className="inline-flex cursor-help items-center gap-1 rounded-[4px] border border-warning-line/70 bg-warning-soft/60 px-1.5 py-px font-mono text-[10.5px] font-medium tabular-nums text-warning"
+            className="inline-flex cursor-help items-center gap-1 rounded-[4px] border border-warning-line/70 bg-warning-soft/60 px-1.5 py-px font-mono text-[11px] leading-4 font-medium tabular-nums text-warning"
           >
             <AlertTriangle className="h-3 w-3" aria-hidden="true" />
             {formatSignedMoney(diff)}
@@ -133,69 +131,75 @@ function PayoutVariance({
           </span>
         </Tooltip>
       ) : (
-        <span className="text-ink-4">与预计一致</span>
+        <span className="text-profit">与预计一致</span>
       )}
     </div>
   );
 }
 
+/**
+ * Payout amounts on one right-aligned numeric axis: three tight rows
+ * (申请 / 预计 / 实际) plus a compact meta line (ratio + variance chip, or
+ * pending/cancelled note). Shared by the wide table and the mobile cards.
+ */
 function PayoutAmounts({ payout }: { payout: PayoutEntry }) {
   const paid = payout.status === 'paid';
   const cancelled = payout.status === 'cancelled';
-  const rateDateLabel = paid && payout.paidOn ? `到账日 ${formatDateShort(payout.paidOn)}` : `申请日 ${formatDateShort(payout.requestedOn)}`;
+  const rateDateLabel =
+    paid && payout.paidOn
+      ? `到账日 ${formatDateShort(payout.paidOn)}`
+      : `申请日 ${formatDateShort(payout.requestedOn)}`;
+  const mutedAmountTone = cancelled ? 'text-ink-3' : 'text-ink-2';
+  const actualTone = paid ? 'text-[12.5px] font-medium text-profit' : 'text-[12px] text-ink-3';
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex items-baseline gap-2">
-        <span className="text-[10.5px] text-ink-3">申请</span>
-        <span
-          className={cn(
-            'w-[100px] text-right font-mono text-[12.5px] tabular-nums',
-            cancelled ? 'text-ink-4' : 'text-ink-2',
-          )}
-        >
+    <div className="flex flex-col items-end">
+      <div className="grid grid-cols-[auto_minmax(90px,auto)] items-baseline gap-x-2 gap-y-[2px] text-right">
+        <span className="text-[11px] leading-[1.3] text-ink-3">申请</span>
+        <span className={cn('font-mono text-[12px] leading-[1.3] tabular-nums', mutedAmountTone)}>
           {formatMoney(payout.grossCents)}
         </span>
-      </div>
-      <div className="flex items-baseline gap-2">
         <Tooltip
           content={`按 ${formatSplitRate(payout.expectedSplitBps)} 估算（${rateDateLabel} 生效比例）`}
+          className="justify-self-end"
         >
           <span
             tabIndex={0}
-            className="cursor-help text-[10.5px] text-ink-3 underline decoration-dotted decoration-ink-4/70 underline-offset-2"
+            className="cursor-help text-[11px] leading-[1.3] text-ink-3 underline decoration-dotted decoration-ink-3 underline-offset-2"
           >
             预计
           </span>
         </Tooltip>
-        <span
-          className={cn(
-            'w-[100px] text-right font-mono text-[12.5px] tabular-nums',
-            cancelled ? 'text-ink-4' : 'text-ink-3',
-          )}
-        >
+        <span className={cn('font-mono text-[12px] leading-[1.3] tabular-nums', mutedAmountTone)}>
           {formatMoney(payout.expectedNetCents)}
         </span>
-      </div>
-      <div className="flex items-baseline gap-2">
-        <span className="text-[10.5px] text-ink-3">实际</span>
-        <span
-          className={cn(
-            'w-[100px] text-right font-mono text-[13.5px] font-medium tabular-nums',
-            paid ? 'text-profit' : 'text-ink-4',
-          )}
-        >
-          {paid && payout.netCents !== null ? formatMoney(payout.netCents) : '—'}
+        <span className="text-[11px] leading-[1.3] text-ink-3">实际</span>
+        <span className={cn('font-mono leading-[1.3] tabular-nums', actualTone)}>
+          {paid && payout.netCents !== null ? formatSignedMoney(payout.netCents) : '—'}
         </span>
       </div>
-      {paid ? (
-        <PayoutVariance payout={payout} />
-      ) : (
-        <div className="mt-0.5 text-[11px] text-ink-4">
-          {payout.status === 'pending' ? '待到账 · 计入在途出金' : '已取消 · 不计入统计'}
-        </div>
-      )}
+      <PayoutMeta payout={payout} />
     </div>
+  );
+}
+
+function MarkPaidButton({
+  payout,
+  onMarkPayoutPaid,
+}: {
+  payout: PayoutEntry;
+  onMarkPayoutPaid: (payout: PayoutEntry) => void;
+}) {
+  return (
+    <Button
+      variant="secondary"
+      size="xs"
+      icon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+      aria-label={`标记到账 ${payout.accountName} ${formatMoney(payout.grossCents)}`}
+      onClick={() => onMarkPayoutPaid(payout)}
+    >
+      标记到账
+    </Button>
   );
 }
 
@@ -271,8 +275,10 @@ function DateCell({ row }: { row: LedgerRow }) {
         : null;
   return (
     <div className="whitespace-nowrap">
-      <div className="font-mono text-[12.5px] tabular-nums text-ink-2">{formatDateDot(row.date)}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-ink-4">{sub}</div>}
+      <div className="font-mono text-[12.5px] leading-[1.3] tabular-nums text-ink-2">
+        {formatDateDot(row.date)}
+      </div>
+      {sub && <div className="mt-0.5 text-[11px] leading-4 text-ink-3">{sub}</div>}
     </div>
   );
 }
@@ -282,6 +288,7 @@ function LedgerCards({
   onEditCost,
   onDeleteCost,
   onEditPayout,
+  onMarkPayoutPaid,
   onDeletePayout,
 }: LedgerTableProps) {
   return (
@@ -289,11 +296,12 @@ function LedgerCards({
       {rows.map((row) => {
         const isCost = row.kind === 'cost';
         const cancelled = !isCost && row.payout.status === 'cancelled';
+        const pending = !isCost && row.payout.status === 'pending';
         const note = isCost ? row.cost.note : row.payout.note;
         return (
           <li
             key={row.key}
-            className={cn('px-4 py-3.5 transition-terminal', cancelled ? 'bg-white/[0.012]' : 'hover:bg-white/[0.02]')}
+            className={cn('px-4 py-3 transition-terminal', cancelled ? 'bg-white/[0.012]' : 'hover:bg-white/[0.02]')}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -314,7 +322,9 @@ function LedgerCards({
                   {formatDateDot(row.date)}
                 </span>
                 {!isCost && row.payout.status === 'paid' && (
-                  <span className="text-[11px] text-ink-4">· 申请 {formatDateShort(row.payout.requestedOn)}</span>
+                  <span className="text-[11px] text-ink-3">
+                    · 申请 {formatDateShort(row.payout.requestedOn)}
+                  </span>
                 )}
               </div>
               <div className="-mt-1 -mr-1 shrink-0">
@@ -328,69 +338,23 @@ function LedgerCards({
               </div>
             </div>
 
-            <div className="mt-2 flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <OrgCell row={row} />
-                {note && (
-                  <p className="mt-1.5 text-xs leading-relaxed break-words text-ink-2">{note}</p>
-                )}
-              </div>
+            <div className="mt-2 min-w-0">
+              <OrgCell row={row} />
+              {note && (
+                <p className="mt-1.5 text-xs leading-relaxed break-words text-ink-2">{note}</p>
+              )}
             </div>
 
             {isCost ? (
-              <div className="mt-2.5 flex justify-end">
+              <div className="mt-2 flex justify-end">
                 <CostAmount cost={row.cost} />
               </div>
             ) : (
-              <div className="mt-2.5 rounded-md border border-line-subtle bg-surface-2/35 px-3 py-2.5">
-                <div className="grid grid-cols-3 gap-2 text-right">
-                  <div>
-                    <div className="text-[10.5px] text-ink-3">申请金额</div>
-                    <div
-                      className={cn(
-                        'mt-0.5 font-mono text-[12.5px] tabular-nums',
-                        cancelled ? 'text-ink-4' : 'text-ink-2',
-                      )}
-                    >
-                      {formatMoney(row.payout.grossCents)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10.5px] text-ink-3">预计到账</div>
-                    <div
-                      className={cn(
-                        'mt-0.5 font-mono text-[12.5px] tabular-nums',
-                        cancelled ? 'text-ink-4' : 'text-ink-3',
-                      )}
-                    >
-                      {formatMoney(row.payout.expectedNetCents)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10.5px] text-ink-3">实际到账</div>
-                    <div
-                      className={cn(
-                        'mt-0.5 font-mono text-[13px] font-medium tabular-nums',
-                        row.payout.status === 'paid' ? 'text-profit' : 'text-ink-4',
-                      )}
-                    >
-                      {row.payout.status === 'paid' && row.payout.netCents !== null
-                        ? formatMoney(row.payout.netCents)
-                        : '—'}
-                    </div>
-                  </div>
+              <div className="mt-2 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+                <div>{pending && <MarkPaidButton payout={row.payout} onMarkPayoutPaid={onMarkPayoutPaid} />}</div>
+                <div className="ml-auto">
+                  <PayoutAmounts payout={row.payout} />
                 </div>
-                {row.payout.status === 'paid' ? (
-                  <div className="mt-2 border-t border-line-subtle pt-2">
-                    <PayoutVariance payout={row.payout} compact />
-                  </div>
-                ) : (
-                  <div className="mt-2 border-t border-line-subtle pt-2 text-right text-[11px] text-ink-4">
-                    {row.payout.status === 'pending'
-                      ? '待到账 · 计入在途出金'
-                      : '已取消 · 不计入统计'}
-                  </div>
-                )}
               </div>
             )}
           </li>
@@ -401,7 +365,14 @@ function LedgerCards({
 }
 
 export function LedgerTable(props: LedgerTableProps) {
-  const { rows, onEditCost, onDeleteCost, onEditPayout, onDeletePayout } = props;
+  const {
+    rows,
+    onEditCost,
+    onDeleteCost,
+    onEditPayout,
+    onMarkPayoutPaid,
+    onDeletePayout,
+  } = props;
   const displayCurrency = useDisplayCurrency();
   const isWide = useMediaQuery('(min-width: 900px)', true);
 
@@ -417,39 +388,43 @@ export function LedgerTable(props: LedgerTableProps) {
         </caption>
         <thead>
           <tr className="border-b border-line bg-surface-2/30 text-[11px] tracking-[0.08em] text-ink-3 uppercase">
-            <th scope="col" className="px-5 py-2.5 font-medium">日期</th>
+            <th scope="col" className="px-4 py-2.5 font-medium">日期</th>
             <th scope="col" className="px-3 py-2.5 font-medium">类型</th>
             <th scope="col" className="px-3 py-2.5 font-medium">机构 / 账号</th>
             <th scope="col" className="px-3 py-2.5 font-medium">分类 / 状态</th>
             <th scope="col" className="px-3 py-2.5 text-right font-medium">金额 ({displayCurrency.code})</th>
             <th scope="col" className="px-3 py-2.5 font-medium">备注</th>
-            <th scope="col" className="px-5 py-2.5 text-right font-medium">操作</th>
+            <th scope="col" className="px-3 py-2.5 text-right font-medium">操作</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => {
             const isCost = row.kind === 'cost';
-            const cancelled = !isCost && row.payout.status === 'cancelled';
+            const isPayout = !isCost;
+            const cancelled = isPayout && row.payout.status === 'cancelled';
+            const pending = isPayout && row.payout.status === 'pending';
             const note = isCost ? row.cost.note : row.payout.note;
+            const padY = isPayout ? 'py-2' : 'py-3.5';
             return (
               <tr
                 key={row.key}
                 data-row-kind={row.kind}
+                data-row-status={isPayout ? row.payout.status : undefined}
                 className={cn(
                   'border-b border-line-subtle align-top transition-terminal last:border-b-0',
                   cancelled ? 'bg-white/[0.012] hover:bg-white/[0.024]' : 'hover:bg-white/[0.026]',
                 )}
               >
-                <td className="px-5 py-3.5">
+                <td className={cn('px-4', padY)}>
                   <DateCell row={row} />
                 </td>
-                <td className="px-3 py-3.5">
+                <td className={cn('px-3', padY)}>
                   <TypeBadge kind={row.kind} />
                 </td>
-                <td className="max-w-[190px] px-3 py-3.5">
+                <td className={cn('max-w-[150px] px-3', padY)}>
                   <OrgCell row={row} />
                 </td>
-                <td className="px-3 py-3.5">
+                <td className={cn('px-3', padY)}>
                   {isCost ? (
                     <div>
                       <div
@@ -462,14 +437,14 @@ export function LedgerTable(props: LedgerTableProps) {
                       >
                         {COST_CATEGORY_LABELS[row.cost.category]}
                       </div>
-                      <div className="mt-0.5 text-[11px] text-ink-4">
+                      <div className="mt-0.5 text-[11px] leading-4 text-ink-3">
                         {row.cost.category === 'refund' ? '冲减总成本' : '计入总成本'}
                       </div>
                     </div>
                   ) : (
                     <div>
                       <PayoutStatusPill status={row.payout.status} />
-                      <div className="mt-1 text-[11px] text-ink-4">
+                      <div className="mt-1 text-[11px] leading-4 text-ink-3">
                         {row.payout.status === 'paid'
                           ? '计入实际到账'
                           : row.payout.status === 'pending'
@@ -479,10 +454,10 @@ export function LedgerTable(props: LedgerTableProps) {
                     </div>
                   )}
                 </td>
-                <td className="px-3 py-3.5 text-right">
+                <td className={cn('px-3 text-right', padY)}>
                   {isCost ? <CostAmount cost={row.cost} /> : <PayoutAmounts payout={row.payout} />}
                 </td>
-                <td className="max-w-[190px] px-3 py-3.5">
+                <td className={cn('max-w-[140px] px-3', padY)}>
                   {note ? (
                     <p
                       className="line-clamp-2 text-xs leading-relaxed text-ink-2"
@@ -491,17 +466,22 @@ export function LedgerTable(props: LedgerTableProps) {
                       {note}
                     </p>
                   ) : (
-                    <span className="text-xs text-ink-4">—</span>
+                    <span className="text-xs text-ink-3">—</span>
                   )}
                 </td>
-                <td className="px-5 py-3">
-                  <RowActions
-                    row={row}
-                    onEditCost={onEditCost}
-                    onDeleteCost={onDeleteCost}
-                    onEditPayout={onEditPayout}
-                    onDeletePayout={onDeletePayout}
-                  />
+                <td className={cn('px-3', isPayout ? 'py-1.5' : 'py-3')}>
+                  <div className="flex flex-col items-end gap-1">
+                    {pending && (
+                      <MarkPaidButton payout={row.payout} onMarkPayoutPaid={onMarkPayoutPaid} />
+                    )}
+                    <RowActions
+                      row={row}
+                      onEditCost={onEditCost}
+                      onDeleteCost={onDeleteCost}
+                      onEditPayout={onEditPayout}
+                      onDeletePayout={onDeletePayout}
+                    />
+                  </div>
                 </td>
               </tr>
             );

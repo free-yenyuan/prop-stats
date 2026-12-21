@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { AlertTriangle, Check, Info } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { AlertTriangle, Calculator, Check, Info } from 'lucide-react';
 import {
   Button,
   DateInput,
@@ -31,10 +31,14 @@ import {
 } from '@/lib/types';
 import { formatSignedMoney } from './ledger';
 
+/** `mark-paid`: opened from a pending row's 标记到账 button (paid preselected, actual net empty). */
+export type PayoutSheetIntent = 'mark-paid' | null;
+
 export interface PayoutSheetProps {
   open: boolean;
   /** null = create a new payout; otherwise edit this entry. */
   payout: PayoutEntry | null;
+  intent?: PayoutSheetIntent;
   accounts: AccountBasic[];
   defaultAccountId?: string | null;
   onClose: () => void;
@@ -50,11 +54,14 @@ const STATUS_OPTIONS: ReadonlyArray<SegmentedOption<PayoutStatus>> = [
 export function PayoutSheet({
   open,
   payout,
+  intent = null,
   accounts,
   defaultAccountId,
   onClose,
   onSaved,
 }: PayoutSheetProps) {
+  const markPaidIntent = intent === 'mark-paid' && payout?.status === 'pending';
+
   return (
     <Sheet
       open={open}
@@ -63,13 +70,16 @@ export function PayoutSheet({
       title={payout ? '编辑出金' : '记出金'}
       description={
         payout
-          ? '更新出金状态与到账金额；待处理改为已到账时会立即计入实际到账与已落袋净收益。'
-          : '登记出金申请或已到账出金；只有「已到账」按实际到账金额计入已落袋收益。'
+          ? markPaidIntent
+            ? '将这笔待处理出金标记为已到账：请按银行实际到账填写净额后保存。'
+            : '更新出金状态与到账信息；改为「已到账」时需按银行实际到账填写净额。'
+          : '登记出金申请或已到账出金；只有「已到账」按实际到账净额计入已落袋，净额需手动填写。'
       }
     >
       <PayoutForm
-        key={payout?.id ?? 'new'}
+        key={`${payout?.id ?? 'new'}:${markPaidIntent ? 'mark-paid' : 'edit'}`}
         payout={payout}
+        markPaidIntent={markPaidIntent}
         accounts={accounts}
         defaultAccountId={defaultAccountId}
         onClose={onClose}
@@ -81,6 +91,7 @@ export function PayoutSheet({
 
 interface PayoutFormProps {
   payout: PayoutEntry | null;
+  markPaidIntent: boolean;
   accounts: AccountBasic[];
   defaultAccountId?: string | null;
   onClose: () => void;
@@ -97,21 +108,38 @@ interface FieldErrors {
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function PayoutForm({ payout, accounts, defaultAccountId, onClose, onSaved }: PayoutFormProps) {
+function PayoutForm({
+  payout,
+  markPaidIntent,
+  accounts,
+  defaultAccountId,
+  onClose,
+  onSaved,
+}: PayoutFormProps) {
   const initialAccountId = (() => {
     if (payout?.accountId) return payout.accountId;
     if (defaultAccountId && accounts.some((a) => a.id === defaultAccountId)) return defaultAccountId;
     return accounts[0]?.id ?? '';
   })();
 
+  const initialStatus: PayoutStatus = payout
+    ? markPaidIntent
+      ? 'paid'
+      : payout.status
+    : 'pending';
+
   const [accountId, setAccountId] = useState(initialAccountId);
   const [requestedOn, setRequestedOn] = useState(payout?.requestedOn ?? todayISO());
-  const [status, setStatus] = useState<PayoutStatus>(payout?.status ?? 'pending');
+  const [status, setStatus] = useState<PayoutStatus>(initialStatus);
   const [grossCents, setGrossCents] = useState<number | null>(payout?.grossCents ?? null);
-  const [paidOn, setPaidOn] = useState(payout?.paidOn ?? '');
-  const [netCents, setNetCents] = useState<number | null>(payout?.netCents ?? null);
-  // When editing a paid payout the actual net is authoritative; otherwise it follows the estimate until edited.
-  const [netTouched, setNetTouched] = useState(payout ? payout.status === 'paid' : false);
+  const [paidOn, setPaidOn] = useState(
+    payout?.paidOn ?? (initialStatus === 'paid' ? todayISO() : ''),
+  );
+  // Only an already-paid record keeps its saved actual net; new / pending / cancelled records start empty.
+  // Entering 已到账 never prefills an estimate — actual net must match the bank.
+  const [netCents, setNetCents] = useState<number | null>(
+    payout && payout.status === 'paid' ? (payout.netCents ?? null) : null,
+  );
   const [note, setNote] = useState(payout?.note ?? '');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -120,25 +148,23 @@ function PayoutForm({ payout, accounts, defaultAccountId, onClose, onSaved }: Pa
   const isEdit = Boolean(payout);
   const account = accounts.find((a) => a.id === accountId);
 
-  // While status is paid and the user has not typed an actual net, keep it aligned with the live estimate.
-  useEffect(() => {
-    if (status !== 'paid' || netTouched) return;
-    if (grossCents === null || grossCents <= 0 || !account) return;
-    setNetCents(computeAfterSplit(grossCents, account.currentSplitBps));
-  }, [status, netTouched, grossCents, account]);
-
   const expectedNetCents =
     grossCents !== null && grossCents > 0 && account
       ? computeAfterSplit(grossCents, account.currentSplitBps)
       : null;
-  const diffCents =
-    status === 'paid' && netCents !== null && expectedNetCents !== null ? netCents - expectedNetCents : null;
-  const actualRatioBps =
-    status === 'paid' && netCents !== null && grossCents !== null && grossCents > 0
-      ? Math.round((netCents / grossCents) * 10000)
-      : null;
   const netOverGross = netCents !== null && grossCents !== null && netCents > grossCents;
+  const netMissing =
+    status === 'paid' &&
+    (netCents === null || !Number.isInteger(netCents) || netCents < 0 || netOverGross);
+  const showComparison = status === 'paid' && netCents !== null && netCents >= 0 && !netOverGross;
+  const diffCents =
+    showComparison && expectedNetCents !== null ? (netCents as number) - expectedNetCents : null;
+  const actualRatioBps =
+    showComparison && grossCents !== null && grossCents > 0
+      ? Math.round(((netCents as number) / grossCents) * 10000)
+      : null;
   const hasVariance = diffCents !== null && Math.abs(diffCents) > 1;
+  const saveDisabled = netMissing;
 
   const clearError = (key: keyof FieldErrors) => {
     setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
@@ -146,10 +172,21 @@ function PayoutForm({ payout, accounts, defaultAccountId, onClose, onSaved }: Pa
   };
 
   const handleStatusChange = (next: PayoutStatus) => {
+    if (next === status) return;
     setStatus(next);
     setErrors((prev) => ({ ...prev, paidOn: undefined, netCents: undefined }));
     if (submitError) setSubmitError(null);
-    if (next === 'paid' && !paidOn) setPaidOn(todayISO());
+    if (next === 'paid') {
+      if (!paidOn) setPaidOn(todayISO());
+      // Actual net always starts empty when entering 已到账; fill it from the bank (or the explicit estimate button).
+      setNetCents(null);
+    }
+  };
+
+  const handleFillFromEstimate = () => {
+    if (expectedNetCents === null) return;
+    setNetCents(expectedNetCents);
+    clearError('netCents');
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -162,7 +199,7 @@ function PayoutForm({ payout, accounts, defaultAccountId, onClose, onSaved }: Pa
 
     if (status === 'paid') {
       if (!paidOn || !ISO_DATE_RE.test(paidOn)) next.paidOn = '请选择到账日期';
-      if (netCents === null) next.netCents = '请输入实际到账金额';
+      if (netCents === null) next.netCents = '请按银行实际到账填写实际到账净额';
       else if (!Number.isInteger(netCents) || netCents < 0) next.netCents = '实际到账金额不能为负数';
       else if (grossCents !== null && netCents > grossCents) next.netCents = '实际到账金额不能高于申请金额';
     }
@@ -242,14 +279,14 @@ function PayoutForm({ payout, accounts, defaultAccountId, onClose, onSaved }: Pa
               {status === 'pending'
                 ? '按申请金额计入在途出金。'
                 : status === 'paid'
-                  ? '按实际到账金额计入已落袋。'
+                  ? '按实际到账净额计入已落袋。'
                   : '不计入任何统计，仅保留记录。'}
             </p>
           </div>
         </div>
 
         <MoneyInput
-          label="申请金额（提出金额）"
+          label="申请金额"
           required
           value={grossCents}
           onChange={(value) => {
@@ -275,36 +312,36 @@ function PayoutForm({ payout, accounts, defaultAccountId, onClose, onSaved }: Pa
               }}
               error={errors.paidOn}
             />
-            <MoneyInput
-              label="实际到账（净额）"
-              required
-              value={netCents}
-              onChange={(value) => {
-                setNetTouched(true);
-                setNetCents(value);
-                clearError('netCents');
-              }}
-              allowZero
-              placeholder="0.00"
-              hint={
-                <span className="inline-flex flex-wrap items-center gap-x-1.5">
-                  <span>实际收到的净额。</span>
-                  {expectedNetCents !== null && (
-                    <button
-                      type="button"
-                      onClick={() => setNetTouched(false)}
-                      className="cursor-pointer font-medium text-accent underline decoration-accent/40 underline-offset-2 transition-terminal hover:text-accent-hover"
-                    >
-                      按估算填入 {formatMoney(expectedNetCents)}
-                    </button>
-                  )}
-                </span>
-              }
-              error={
-                errors.netCents ??
-                (netOverGross ? '实际到账金额不能高于申请金额' : undefined)
-              }
-            />
+            <div className="flex flex-col gap-2">
+              <MoneyInput
+                label="实际到账（净额）"
+                required
+                value={netCents}
+                onChange={(value) => {
+                  setNetCents(value);
+                  clearError('netCents');
+                }}
+                allowZero
+                placeholder="0.00"
+                hint="按银行实际到账填写，不是估算值。"
+                error={
+                  errors.netCents ??
+                  (netOverGross ? '实际到账金额不能高于申请金额' : undefined)
+                }
+              />
+              {expectedNetCents !== null && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  className="self-start"
+                  icon={<Calculator className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={handleFillFromEstimate}
+                >
+                  按估算填入 {formatMoney(expectedNetCents)}
+                </Button>
+              )}
+            </div>
           </div>
         )}
 
@@ -323,22 +360,23 @@ function PayoutForm({ payout, accounts, defaultAccountId, onClose, onSaved }: Pa
               <div className="font-mono text-[18px] font-medium tabular-nums text-ink">
                 {expectedNetCents === null ? '—' : formatMoney(expectedNetCents)}
               </div>
-              {status === 'paid' && grossCents !== null && grossCents > 0 && (
+              {status === 'paid' && showComparison && actualRatioBps !== null && (
                 <div className="mt-0.5 text-[11px] text-ink-3">
-                  {actualRatioBps !== null ? `实际比例 ${formatPercentBps(actualRatioBps, 2)}` : '实际比例 —'}
+                  实际比例{' '}
+                  <span className="font-mono tabular-nums text-ink-2">
+                    {formatPercentBps(actualRatioBps, 2)}
+                  </span>
                 </div>
               )}
             </div>
           </div>
 
-          {status === 'paid' && (
+          {status === 'paid' && showComparison && (
             <>
               <div className="my-3 h-px bg-line-subtle" aria-hidden="true" />
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-ink-3">实际到账与估算差异</span>
-                {diffCents === null ? (
-                  <span className="text-ink-3">填写实际到账后显示</span>
-                ) : hasVariance ? (
+                {hasVariance && diffCents !== null ? (
                   <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums text-warning">
                     <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                     {formatSignedMoney(diffCents)}
@@ -357,8 +395,8 @@ function PayoutForm({ payout, accounts, defaultAccountId, onClose, onSaved }: Pa
             <Info className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
             <span>
               {status === 'paid'
-                ? `账本会按到账日 ${paidOn ? formatDateCN(paidOn, { year: false }) : '（到账日）'} 生效的分成比例记录「预计到账」，上表仅按账号当前分成估算，精确值以保存后的账本为准。`
-                : `账本会按申请日 ${requestedOn ? formatDateCN(requestedOn, { year: false }) : '（申请日）'} 生效的分成比例记录「预计到账」，上表仅按账号当前分成估算，精确值以保存后的账本为准。`}
+                ? `账本会按到账日 ${paidOn ? formatDateCN(paidOn, { year: false }) : '（到账日）'} 生效的比例记录「预计到账」，精确值以保存后的账本为准；上表仅按当前分成估算。`
+                : `账本会按申请日 ${requestedOn ? formatDateCN(requestedOn, { year: false }) : '（申请日）'} 生效的比例记录「预计到账」；上表仅按当前分成估算，精确值以保存后的账本为准。`}
             </span>
           </p>
         </div>
@@ -368,13 +406,13 @@ function PayoutForm({ payout, accounts, defaultAccountId, onClose, onSaved }: Pa
             className={cn(
               'rounded-md border px-3.5 py-2.5 text-xs leading-relaxed',
               status === 'pending'
-                ? 'border-warning-line/60 bg-warning-soft/40 text-ink-2'
+                ? 'border-warning-line/60 bg-warning-soft/35 text-ink-2'
                 : 'border-line bg-surface-2/35 text-ink-3',
             )}
           >
             {status === 'pending'
-              ? '待处理出金暂不计入「实际到账出金」与「已落袋净收益」，仅按申请金额计入「在途出金」。到账后编辑本记录改为「已到账」并填写实际到账金额即可。'
-              : '已取消的出金不计入实际到账、在途出金或已落袋净收益，仅保留记录以便追溯。'}
+              ? '待处理仅按申请金额计入在途出金；到账后改为「已到账」并按银行实际到账填写净额。'
+              : '已取消的出金不计入任何统计，仅保留记录以便追溯。'}
           </p>
         )}
 
@@ -403,6 +441,11 @@ function PayoutForm({ payout, accounts, defaultAccountId, onClose, onSaved }: Pa
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-line pt-4">
+        {saveDisabled && (
+          <span className="mr-auto text-[11.5px] leading-snug text-warning">
+            按银行实际到账填写净额后才能保存
+          </span>
+        )}
         <Button variant="ghost" onClick={onClose} disabled={save.loading}>
           取消
         </Button>
@@ -410,6 +453,7 @@ function PayoutForm({ payout, accounts, defaultAccountId, onClose, onSaved }: Pa
           type="submit"
           variant="primary"
           loading={save.loading}
+          disabled={saveDisabled}
           icon={<Check className="h-4 w-4" />}
         >
           {isEdit ? '保存修改' : '保存出金'}

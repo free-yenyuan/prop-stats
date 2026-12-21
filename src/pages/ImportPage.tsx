@@ -1,22 +1,25 @@
 /**
  * File: src/pages/ImportPage.tsx
  * Summary: Tradovate import workspace (#/import): upload + live preview, external account
- *          resolution, unknown cash type mapping, commit receipt and import history.
+ *          resolution, in-page firm creation, unknown cash type mapping, commit receipt,
+ *          import history and rollback.
  * Last modified: 2026-12-21
  */
-import { useMemo } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Building2,
+  ChevronDown,
+  ChevronUp,
   FileSpreadsheet,
+  Info,
   ListChecks,
   Plus,
-  ShieldCheck,
   Wallet,
-  Waypoints,
 } from 'lucide-react';
-import { Badge, InlineError, PageHeader, Panel, Spinner } from '@/components/ui';
+import { Badge, Button, InlineError, PageHeader, Panel, Spinner, useToast } from '@/components/ui';
 import { cn } from '@/lib/format';
+import { FirmSheet } from '@/features/settings/FirmSheet';
 import { CommitBar } from '@/features/import/CommitBar';
 import { CommitReceipt } from '@/features/import/CommitReceipt';
 import { ExternalAccountsPanel } from '@/features/import/ExternalAccountsPanel';
@@ -28,19 +31,19 @@ import { SelectedFilesBar, UploadZone } from '@/features/import/UploadZone';
 import { LINK_BUTTON_MD } from '@/features/import/ImportBits';
 import { useImportWorkspace } from '@/features/import/useImportWorkspace';
 
-function GuideItem({
+function RuleItem({
   index,
   icon,
   title,
   children,
 }: {
   index: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 bg-surface-1/80 px-4 py-3.5">
+    <div className="flex min-w-0 items-start gap-3 bg-surface-1 px-4 py-3.5">
       <span
         aria-hidden="true"
         className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-ink-2"
@@ -52,34 +55,69 @@ function GuideItem({
           <span className="font-mono text-[11px] text-accent tabular-nums">{index}</span>
           <h2 className="text-[13px] font-medium text-ink">{title}</h2>
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-ink-3">{children}</p>
+        <p className="mt-1 text-xs leading-relaxed text-ink-2">{children}</p>
       </div>
     </div>
   );
 }
 
-function ImportGuide() {
+/** Collapsed-by-default rules disclosure so the dropzone stays near the top of the page. */
+function ImportRules() {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
   return (
-    <Panel padding="none" tone="subtle" className="overflow-hidden" aria-label="导入说明">
-      <div className="grid gap-px bg-line-subtle lg:grid-cols-3">
-        <GuideItem index="01" icon={<FileSpreadsheet className="h-4 w-4" aria-hidden="true" />} title="接受两种 CSV 报表">
-          支持 <span className="text-ink-2">Performance</span>（交易明细）与{' '}
-          <span className="text-ink-2">Cash History</span>（资金流水），按表头识别报表类型，不依赖文件名；建议一次拖入多个文件。
-        </GuideItem>
-        <GuideItem index="02" icon={<Wallet className="h-4 w-4" aria-hidden="true" />} title="Cash History 是权威账本">
-          Cash History 决定每日盈亏与账户余额；Performance 提供逐笔交易明细与对账。同一日期不会重复计入，余额链异常只会提示、不阻止导入。
-        </GuideItem>
-        <GuideItem index="03" icon={<ListChecks className="h-4 w-4" aria-hidden="true" />} title="提交前完成两件核对">
-          为每个 Tradovate 外部账号指定归属（关联已有 / 新建 / 跳过）；未知的{' '}
-          <span className="font-mono text-[11px] text-ink-2">Cash Change Type</span> 必须先映射归类，否则无法提交。
-        </GuideItem>
-      </div>
-    </Panel>
+    <section
+      aria-label="导入规则"
+      className="overflow-hidden rounded-lg border border-line-subtle bg-surface-1/55"
+      data-testid="import-rules"
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}
+        className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-terminal hover:bg-white/[0.03] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+      >
+        <span className="inline-flex min-w-0 items-center gap-2 text-xs font-medium text-ink-2">
+          <Info className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+          <span className="shrink-0">导入规则</span>
+          <span className="hidden truncate font-normal text-ink-3 sm:inline">
+            · 按表头识别两种报表 · Cash History 为权威账本 · 未知资金类型需映射
+          </span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-ink-3">
+          {open ? '收起' : '展开'}
+          {open ? (
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </span>
+      </button>
+      {open && (
+        <div id={panelId} className="grid gap-px border-t border-line-subtle bg-line-subtle lg:grid-cols-3">
+          <RuleItem index="01" icon={<FileSpreadsheet className="h-4 w-4" aria-hidden="true" />} title="接受两种 CSV 报表">
+            按表头识别 <span className="text-ink">Performance</span>（交易明细）与{' '}
+            <span className="text-ink">Cash History</span>（资金流水），不依赖文件名；支持一次拖入多个文件。
+          </RuleItem>
+          <RuleItem index="02" icon={<Wallet className="h-4 w-4" aria-hidden="true" />} title="Cash History 是权威账本">
+            决定每日盈亏与账户余额；Performance 仅补充交易明细与对账，同一日期不会重复计入。余额链异常只提示、不阻止导入。
+          </RuleItem>
+          <RuleItem index="03" icon={<ListChecks className="h-4 w-4" aria-hidden="true" />} title="提交前核对归属与映射">
+            为每个 Tradovate 外部账号指定归属（关联已有 / 新建 / 跳过）；未知的{' '}
+            <span className="font-mono text-[11px] text-ink">Cash Change Type</span> 必须先映射归类，否则无法提交。
+          </RuleItem>
+        </div>
+      )}
+    </section>
   );
 }
 
 export default function ImportPage() {
   const ws = useImportWorkspace();
+  const toast = useToast();
+  const [firmSheetOpen, setFirmSheetOpen] = useState(false);
+
   const bootstrap = ws.bootstrap;
   const firms = bootstrap?.firms ?? [];
   const accountTypes = bootstrap?.accountTypes ?? [];
@@ -116,7 +154,7 @@ export default function ImportPage() {
       <PageHeader
         eyebrow="IMPORT · TRADOVATE CSV"
         title="导入 Tradovate"
-        subtitle="上传 Performance 交易明细与 Cash History 资金流水，实时预览并核对归属后写入账本。每次提交都会生成一组导入记录，可整组撤销。"
+        subtitle="上传 Tradovate 的 Performance 与 Cash History CSV，核对归属与类型后写入账本。"
         badge={
           <Badge tone="accent" size="sm" dot>
             CSV
@@ -124,11 +162,15 @@ export default function ImportPage() {
         }
         meta={
           <>
-            <span>Performance · Cash History</span>
-            <span className="text-ink-4">/</span>
             <span>按表头自动识别</span>
-            <span className="text-ink-4">/</span>
-            <span>可整组撤销</span>
+            <span className="text-ink-3" aria-hidden="true">
+              /
+            </span>
+            <span>Cash History 为权威账本</span>
+            <span className="text-ink-3" aria-hidden="true">
+              /
+            </span>
+            <span>每次导入可整组撤销</span>
           </>
         }
         actions={
@@ -139,8 +181,8 @@ export default function ImportPage() {
         }
       />
 
-      <div className="space-y-5">
-        <ImportGuide />
+      <div className="space-y-4">
+        <ImportRules />
 
         {ws.bootstrapError && (
           <InlineError
@@ -161,17 +203,18 @@ export default function ImportPage() {
               <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
               <div className="min-w-0 text-[13px] leading-relaxed text-ink-2">
                 <span className="font-medium text-ink">还没有机构与账号类型。</span>
-                导入时为 Tradovate 外部账号「新建账号」需要先有机构；已有账号仍可直接关联。也可以先到{' '}
-                <Link to="/settings?new=firm" className="font-medium text-accent underline-offset-2 hover:underline">
-                  设置
-                </Link>{' '}
-                创建机构与计划。
+                为 Tradovate 外部账号「新建账号」需要先有机构；可在此直接创建，已选文件、预览与归属都会保留。已有账号仍可直接关联。
               </div>
             </div>
-            <Link to="/settings?new=firm" className={cn(LINK_BUTTON_MD, 'self-start sm:self-auto')}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              去创建机构
-            </Link>
+            <Button
+              variant="secondary"
+              size="md"
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setFirmSheetOpen(true)}
+              className="shrink-0 self-start sm:self-auto"
+            >
+              新建机构
+            </Button>
           </div>
         )}
 
@@ -183,7 +226,7 @@ export default function ImportPage() {
           padding="none"
           eyebrow="IMPORT WORKSPACE"
           title="上传与预览"
-          subtitle="把 CSV 拖入下方区域，或点击选择文件；预览会随文件、归属和类型映射的变化自动更新。"
+          subtitle="上传后自动识别并预览；归属或映射调整后会重新校验。"
           actions={
             <Badge tone={hasFiles ? 'accent' : 'neutral'} size="sm" mono>
               {ws.files.length} 个文件
@@ -201,22 +244,7 @@ export default function ImportPage() {
               disabled={ws.committing}
             />
 
-            {!hasFiles ? (
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md border border-line-subtle bg-surface-1/50 px-3.5 py-2.5 text-xs text-ink-3">
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  文件仅在本机读取与解析，不会上传网络
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Waypoints className="h-3.5 w-3.5" aria-hidden="true" />
-                  上传后先预览，确认无误再写入账本
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-                  同一批文件可随时清空重选
-                </span>
-              </div>
-            ) : (
+            {hasFiles && (
               <div className="space-y-4">
                 {ws.isRefreshing && (
                   <div className="flex items-center gap-2 text-xs text-ink-3" role="status" aria-live="polite">
@@ -246,7 +274,7 @@ export default function ImportPage() {
                       <div className="space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="micro-label">文件明细 · {preview.files.length}</span>
-                          <span className="text-[11px] text-ink-3">
+                          <span className="text-xs text-ink-3">
                             识别结果按表头判定；每个文件的错误、警告与按日预览如下
                           </span>
                         </div>
@@ -270,6 +298,7 @@ export default function ImportPage() {
                       accountTypes={accountTypes}
                       accounts={accounts}
                       onSetResolution={ws.setResolution}
+                      onCreateFirm={() => setFirmSheetOpen(true)}
                     />
 
                     <UnknownCashTypesPanel
@@ -324,6 +353,24 @@ export default function ImportPage() {
           onRollback={ws.rollback}
         />
       </div>
+
+      <FirmSheet
+        open={firmSheetOpen}
+        firm={null}
+        onClose={() => setFirmSheetOpen(false)}
+        onSaved={(firm) => {
+          const fillsPendingCreate = Object.values(ws.resolutions).some(
+            (draft) => draft.mode === 'create' && draft.create && !draft.create.firmId,
+          );
+          ws.applyCreatedFirm(firm);
+          setFirmSheetOpen(false);
+          toast.success('机构已创建', {
+            description: fillsPendingCreate
+              ? `已自动选为「新建账号」的所属机构：${firm.name}`
+              : `机构「${firm.name}」已可用于新建账号。`,
+          });
+        }}
+      />
     </div>
   );
 }

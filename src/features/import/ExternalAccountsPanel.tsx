@@ -27,6 +27,8 @@ export interface ExternalAccountsPanelProps {
   accountTypes: AccountType[];
   accounts: AccountBasic[];
   onSetResolution: (externalId: string, draft: ResolutionDraft | undefined) => void;
+  /** Open the in-page "新建机构" sheet without leaving the import workspace. */
+  onCreateFirm: () => void;
 }
 
 function defaultCreateDraft(ext: ImportExternalAccount, firms: Firm[]): CreateAccountDraft {
@@ -58,6 +60,7 @@ export function ExternalAccountsPanel({
   accountTypes,
   accounts,
   onSetResolution,
+  onCreateFirm,
 }: ExternalAccountsPanelProps) {
   if (externalAccounts.length === 0) return null;
   const unresolvedCount = externalAccounts.filter((ext) => !isResolved(ext, resolutions[ext.externalId])).length;
@@ -341,18 +344,25 @@ export function ExternalAccountsPanel({
                       </div>
 
                       {noFirms && (
-                        <div className="flex items-start gap-2 rounded-md border border-warning-line bg-warning-soft/45 px-3 py-2 text-xs leading-relaxed text-ink-2">
-                          <Building2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
-                          <span>
-                            新建账号前需要先有机构。请前往{' '}
-                            <Link
-                              to="/settings?new=firm"
-                              className="font-medium text-accent underline-offset-2 hover:underline"
-                            >
-                              设置 · 新建机构
-                            </Link>
-                            ，完成后回到本页；或者选择「关联已有账号」。
-                          </span>
+                        <div
+                          role="status"
+                          className="flex flex-col gap-2.5 rounded-md border border-warning-line bg-warning-soft/45 px-3 py-2.5 text-xs leading-relaxed text-ink-2 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="flex min-w-0 items-start gap-2">
+                            <Building2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
+                            <span>
+                              新建账号前需要先有机构。可在本页直接创建，已选文件、预览与归属不会丢失；也可以选择「关联已有账号」。
+                            </span>
+                          </div>
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                            onClick={onCreateFirm}
+                            className="shrink-0 self-start sm:self-auto"
+                          >
+                            新建机构
+                          </Button>
                         </div>
                       )}
                     </div>

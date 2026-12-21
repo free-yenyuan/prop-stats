@@ -9,7 +9,8 @@
  *    USD restores the exact USD formatting while the ledger stays untouched.
  *  - Settings 显示货币 panel: rate editor with live preview, apply 7.25 (¥13,523.06 /
  *    ¥12,170.72 / −¥4,350.00 for $600), validation, restore default 7.2, persistence.
- *  - Topbar switch at 1440 / 1024 (group) / 768 (compact single button) with no overflow.
+ *  - Topbar switch: segmented group at ≥640 (1440 / 1024 / 768), compact single button <640
+ *    (600), with no header overflow. (Phase 4: Oil UI moved the group breakpoint from lg to sm.)
  */
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -94,6 +95,15 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await expect(perf).not.toContainText('+$1,865.25');
     await expect(perf).not.toContainText('+$1,678.72');
     await expect(main.getByTestId('cash-net')).toHaveText('¥0.00');
+    // Axis zero ticks follow the display currency (cumulative + daily charts).
+    const cnyCumulativeZero = main.locator('[data-testid="cumulative-axis-tick"][data-axis-zero="true"]');
+    await expect(cnyCumulativeZero).toHaveCount(1);
+    await expect(cnyCumulativeZero).toHaveText('¥0');
+    const cnyDailyZero = main.locator(
+      '[data-testid="daily-pnl-chart"] [data-testid="daily-axis-tick"][data-axis-zero="true"]',
+    );
+    await expect(cnyDailyZero).toHaveCount(1);
+    await expect(cnyDailyZero).toHaveText('¥0');
     const watchRow = main.getByRole('row', { name: /Apex 50K/ });
     await expect(watchRow).toContainText('+¥13,429.80');
     await expect(watchRow).toContainText('+¥12,086.78');
@@ -168,8 +178,10 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await expect(costDlg).toHaveCount(0);
     await waitForSettled(page, 300);
 
-    // Cash summary + ledger in CNY; the stored amount is still 60000 USD cents.
-    await expect(main.locator('[data-metric="costs"]')).toContainText('−¥4,320.00');
+    // Cash summary + ledger in CNY; summary figures are positive neutral (only 已落袋净收益
+    // is signed/colored), ledger rows keep their signed −/+ direction. Stored amount = 60000 USD cents.
+    await expect(main.locator('[data-metric="costs"]')).toContainText(/已支付成本\s*¥4,320\.00/);
+    await expect(main.locator('[data-metric="costs"]')).not.toContainText('−');
     await expect(main.locator('[data-metric="cash-net"]')).toContainText('−¥4,320.00');
     const ledger = main.getByTestId('cash-ledger-table');
     await expect(ledger.locator('thead')).toContainText('金额 (CNY)');
@@ -198,7 +210,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await expect(page.locator('main').getByTestId('cash-summary-currency')).toHaveText(
       '显示货币 CNY · 1 USD = 7.2 CNY · 账本以 USD 记账',
     );
-    await expect(page.locator('main').locator('[data-metric="costs"]')).toContainText('−¥4,320.00');
+    await expect(page.locator('main').locator('[data-metric="costs"]')).toContainText(/已支付成本\s*¥4,320\.00/);
 
     /* ---------- 8. Switch back to USD: exact USD formatting, ledger still USD cents ---------- */
     await topbarGroup(page).getByRole('button', { name: 'USD' }).click();
@@ -206,7 +218,8 @@ test.describe('Display currency USD/CNY (mock)', () => {
     expect(await htmlCurrency(page)).toBe('USD');
     expect(await currencyStorage(page)).toEqual({ code: 'USD', cnyRateX10000: 72000 });
     const cashMain = page.locator('main');
-    await expect(cashMain.locator('[data-metric="costs"]')).toContainText('−$600.00');
+    await expect(cashMain.locator('[data-metric="costs"]')).toContainText(/已支付成本\s*\$600\.00/);
+    await expect(cashMain.locator('[data-metric="costs"]')).not.toContainText('−');
     await expect(cashMain.locator('[data-metric="cash-net"]')).toContainText('−$600.00');
     await expect(cashMain.getByTestId('cash-ledger-table').locator('thead')).toContainText('金额 (USD)');
     await expect(cashMain.getByTestId('cash-ledger-table').getByRole('row').filter({ hasText: '购买账号' })).toContainText(
@@ -255,13 +268,50 @@ test.describe('Display currency USD/CNY (mock)', () => {
     const panelEl = page.getByTestId('currency-panel');
     await expect(panelEl).toBeVisible();
     await expect(panelEl).toContainText('显示货币');
-    await expect(panelEl).toContainText('账本与所有录入 / 导入始终以');
+    // Phase 4 (Oil UI): deduped copy — one explanation line + one note; old repeated bullets removed.
+    await expect(panelEl).toContainText('账本与录入始终以 USD 记账');
+    await expect(panelEl).toContainText('CNY 金额 = USD 金额 × 参考汇率，逐项四舍五入到分');
+    await expect(panelEl).not.toContainText('顶部栏可随时切换 USD / CNY');
+    await expect(panelEl).not.toContainText('录入、编辑、导入与保存的数据保持 USD 分值不变');
+    await expect(panelEl).toContainText('按 Enter 可应用；汇率仅保存在本机并用于展示折算，不会写入账本。');
     await expect(panelEl.getByRole('radio', { name: /CNY/ })).toHaveAttribute('aria-checked', 'true');
     await expect(panelEl.getByRole('radio', { name: /USD/ })).toHaveAttribute('aria-checked', 'false');
     const preview = page.getByTestId('currency-preview');
+    await expect(preview).toContainText('示例预览');
     await expect(preview).toContainText('当前显示货币 CNY');
     await expect(preview).toContainText('1 USD = 7.2 CNY');
     await expect(page.getByTestId('cny-rate-preview')).toHaveText('¥7,200.00');
+
+    // Order 币种 → 汇率 → 预览; preview is full-width below the two columns.
+    const layout = await panelEl.evaluate((root) => {
+      const panelRect = root.getBoundingClientRect();
+      const findText = (needle: string) =>
+        Array.from(root.querySelectorAll<HTMLElement>('*')).find(
+          (el) => el.children.length === 0 && (el.textContent ?? '').trim() === needle,
+        ) ?? null;
+      const radio = root.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
+      const rateInput = root.querySelector<HTMLElement>('#cny-rate-input');
+      const previewEl = root.querySelector<HTMLElement>('[data-testid="currency-preview"]');
+      const r = (el: HTMLElement | null) => (el ? el.getBoundingClientRect() : null);
+      const headingCurrency = findText('显示货币');
+      return {
+        headingBottom: headingCurrency ? headingCurrency.getBoundingClientRect().bottom : -1,
+        radioTop: r(radio)?.top ?? -1,
+        radioBottom: r(radio)?.bottom ?? -1,
+        rateInputTop: r(rateInput)?.top ?? -1,
+        rateInputBottom: r(rateInput)?.bottom ?? -1,
+        previewTop: r(previewEl)?.top ?? -1,
+        previewWidth: r(previewEl)?.width ?? 0,
+        panelWidth: panelRect.width,
+      };
+    });
+    expect(layout.headingBottom, '币种 label first').toBeLessThan(layout.radioTop);
+    expect(layout.radioBottom, '币种 block above 汇率 block').toBeLessThanOrEqual(layout.rateInputTop);
+    expect(layout.rateInputBottom, '汇率 block above 预览 block').toBeLessThanOrEqual(layout.previewTop);
+    expect(layout.previewTop, 'preview sits below the 币种/汇率 row').toBeGreaterThan(layout.radioBottom);
+    expect(layout.previewWidth, 'preview spans the panel width below both columns').toBeGreaterThanOrEqual(
+      layout.panelWidth * 0.8,
+    );
     // Panel toggle also switches currency (USD, then back to CNY).
     await panelEl.getByRole('radio', { name: /USD（/ }).click();
     expect(await htmlCurrency(page)).toBe('USD');
@@ -274,7 +324,8 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await rateInput.fill('7.25');
     await expect(page.getByTestId('cny-rate-preview')).toHaveText('¥7,250.00');
     await expect(panelEl).toContainText('输入 7.25 待应用');
-    await expect(panelEl).toContainText('预览按输入中的汇率 7.25 折算');
+    await expect(panelEl).toContainText('按输入中的汇率 7.25 预览');
+    await expect(panelEl).toContainText('点击「应用汇率」后生效');
     expect((await currencyStorage(page))?.cnyRateX10000).toBe(72000);
 
     await dismissToasts(page);
@@ -302,7 +353,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await expect(watchRow).toContainText('+¥13,523.06');
     await expect(watchRow).toContainText('+¥12,170.72');
 
-    // Cost $600 in CNY at 7.25 → −¥4,350.00 in the cash ledger.
+    // Cost $600 in CNY at 7.25 → summary ¥4,350.00 neutral, ledger row −¥4,350.00.
     await navigateHash(page, '#/cash');
     await waitForSettled(page);
     await navigateHash(page, '#/cash?new=cost');
@@ -315,7 +366,8 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await costDlg.getByRole('button', { name: '保存成本' }).click();
     await expect(costDlg).toHaveCount(0);
     await waitForSettled(page, 250);
-    await expect(page.locator('main').locator('[data-metric="costs"]')).toContainText('−¥4,350.00');
+    await expect(page.locator('main').locator('[data-metric="costs"]')).toContainText(/已支付成本\s*¥4,350\.00/);
+    await expect(page.locator('main').locator('[data-metric="costs"]')).not.toContainText('−');
     await expect(page.locator('main').getByTestId('cash-summary-currency')).toHaveText(
       '显示货币 CNY · 1 USD = 7.25 CNY · 账本以 USD 记账',
     );
@@ -392,8 +444,31 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await expect(page.getByRole('button', { name: /切换显示货币，当前/ })).toBeHidden();
     await noHeaderOverflow();
 
-    // 768: group hidden, compact single toggle visible with aria-label reflecting the state.
+    // 768 (≥640): the segmented group is still visible (Phase 4: breakpoint moved from lg to sm),
+    // the compact toggle is hidden, and the topbar fits without overflow.
     await page.setViewportSize({ width: 768, height: 1024 });
+    await page.waitForTimeout(400);
+    await expect(topbarGroup(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: /切换显示货币，当前/ })).toBeHidden();
+    await expect(topbarGroup(page).getByRole('button', { name: 'CNY' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(topbarGroup(page).getByRole('button', { name: 'USD' })).toHaveAttribute('aria-pressed', 'false');
+    await noHeaderOverflow();
+    await expect(perf2).toContainText('+¥13,429.80');
+    // Toggle CNY -> USD directly from the 768 group and back.
+    await topbarGroup(page).getByRole('button', { name: 'USD' }).click();
+    await expect(topbarGroup(page).getByRole('button', { name: 'USD' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await htmlCurrency(page)).toBe('USD');
+    await expect(perf2).toContainText('+$1,865.25');
+    await expect(perf2).toContainText('+$1,678.72');
+    await noHeaderOverflow();
+    await topbarGroup(page).getByRole('button', { name: 'CNY' }).click();
+    await expect(topbarGroup(page).getByRole('button', { name: 'CNY' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await htmlCurrency(page)).toBe('CNY');
+    await expect(perf2).toContainText('+¥13,429.80');
+    await noHeaderOverflow();
+
+    // 600 (<640): group hidden, compact single toggle visible with aria-label reflecting the state.
+    await page.setViewportSize({ width: 600, height: 900 });
     await page.waitForTimeout(400);
     await expect(topbarGroup(page)).toBeHidden();
     const compact = page.getByRole('button', { name: '切换显示货币，当前 CNY' });

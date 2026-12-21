@@ -2,6 +2,7 @@ import { useMemo, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Users } from 'lucide-react';
 import { AccountStatusBadge, EmptyState, Panel } from '@/components/ui';
+import { useDisplayCurrency } from '@/lib/currency';
 import {
   cn,
   formatDateCN,
@@ -24,9 +25,12 @@ const WATCHLIST_LIMIT = 6;
 
 export interface AccountsWatchlistProps {
   accounts: AccountSummary[];
+  /** Span the full row when the firms panel is hidden (single firm). */
+  fullWidth?: boolean;
 }
 
-export function AccountsWatchlist({ accounts }: AccountsWatchlistProps) {
+export function AccountsWatchlist({ accounts, fullWidth = false }: AccountsWatchlistProps) {
+  useDisplayCurrency();
   const navigate = useNavigate();
   const sorted = useMemo(() => sortAccountsByAfterSplit(accounts), [accounts]);
   const visible = sorted.slice(0, WATCHLIST_LIMIT);
@@ -40,7 +44,7 @@ export function AccountsWatchlist({ accounts }: AccountsWatchlistProps) {
   return (
     <Panel
       padding={visible.length === 0 ? 'md' : 'none'}
-      className="min-w-0 xl:col-span-8"
+      className={fullWidth ? 'min-w-0' : 'min-w-0 xl:col-span-8'}
       title="账号观察"
       subtitle="按分成后净收益降序 · 账号历史累计（不随日期筛选变化）"
       actions={
@@ -70,8 +74,8 @@ export function AccountsWatchlist({ accounts }: AccountsWatchlistProps) {
               <colgroup>
                 <col style={{ width: '22%' }} />
                 <col style={{ width: '12%' }} />
-                <col style={{ width: '11%' }} />
-                <col style={{ width: '27%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '26%' }} />
                 <col style={{ width: '14%' }} />
                 <col style={{ width: '14%' }} />
               </colgroup>
@@ -132,17 +136,17 @@ export function AccountsWatchlist({ accounts }: AccountsWatchlistProps) {
                         <div className="font-mono text-xs tabular-nums text-ink">
                           {formatSplitRate(acc.currentSplitBps)}
                         </div>
-                        <div className="mt-0.5 text-[10px] leading-tight text-ink-3">
+                        <div className="mt-0.5 text-[11px] leading-tight text-ink-3">
                           {SPLIT_SOURCE_LABELS[acc.currentSplitSource]}
                         </div>
                       </td>
                       <td className="px-2 py-3">
                         <div className="flex items-center justify-end gap-1 whitespace-nowrap font-mono text-[11px] tabular-nums xl:text-[11.5px]">
                           <span className={toneTextClass(pre)}>{signedMoney(pre)}</span>
-                          <ArrowRight className="h-3 w-3 shrink-0 text-ink-4" aria-hidden="true" />
+                          <ArrowRight className="h-3 w-3 shrink-0 text-ink-3" aria-hidden="true" />
                           <span className={toneTextClass(post)}>{signedMoney(post)}</span>
                         </div>
-                        <div className="mt-0.5 text-right text-[10px] text-ink-3">
+                        <div className="mt-0.5 text-right text-[11px] text-ink-3">
                           {acc.summary.tradingDays} 个交易日
                         </div>
                       </td>
@@ -162,7 +166,7 @@ export function AccountsWatchlist({ accounts }: AccountsWatchlistProps) {
                           {acc.latestBalanceCents == null ? '—' : formatMoney(acc.latestBalanceCents)}
                         </div>
                         <div
-                          className="mt-0.5 text-[10px] whitespace-nowrap text-ink-3"
+                          className="mt-0.5 text-[11px] whitespace-nowrap text-ink-3"
                           title={acc.latestBalanceDate ? formatDateCN(acc.latestBalanceDate) : undefined}
                         >
                           {acc.latestBalanceDate ? formatDateShort(acc.latestBalanceDate) : '暂无余额'}

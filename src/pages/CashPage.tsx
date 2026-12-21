@@ -98,10 +98,23 @@ export default function CashPage() {
     open: false,
     cost: null,
   });
-  const [payoutSheet, setPayoutSheet] = useState<{ open: boolean; payout: PayoutEntry | null }>({
+  const [payoutSheet, setPayoutSheet] = useState<{
+    open: boolean;
+    payout: PayoutEntry | null;
+    intent: 'create' | 'edit' | 'mark-paid';
+  }>({
     open: false,
     payout: null,
+    intent: 'create',
   });
+
+  const openPayoutCreate = () => setPayoutSheet({ open: true, payout: null, intent: 'create' });
+  const openPayoutEdit = (payout: PayoutEntry) =>
+    setPayoutSheet({ open: true, payout, intent: 'edit' });
+  const openPayoutMarkPaid = (payout: PayoutEntry) =>
+    setPayoutSheet({ open: true, payout, intent: 'mark-paid' });
+  const closePayoutSheet = () =>
+    setPayoutSheet({ open: false, payout: null, intent: 'create' });
 
   /* ----------------------------- deletion ---------------------------- */
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
@@ -172,7 +185,7 @@ export default function CashPage() {
       if (accounts.length > 0) setCostSheet({ open: true, cost: null });
       else toast.info('请先创建账号', { description: '记录成本前需要先有机构与账号。' });
     } else if (newParam === 'payout') {
-      if (accounts.length > 0) setPayoutSheet({ open: true, payout: null });
+      if (accounts.length > 0) setPayoutSheet({ open: true, payout: null, intent: 'create' });
       else toast.info('请先创建账号', { description: '出金记录需要绑定到具体账号。' });
     }
     setSearchParams({}, { replace: true });
@@ -194,16 +207,18 @@ export default function CashPage() {
   };
 
   const handlePayoutSaved = (entry: PayoutEntry, mode: 'create' | 'edit') => {
-    setPayoutSheet({ open: false, payout: null });
+    const wasMarkPaid = payoutSheet.intent === 'mark-paid';
+    closePayoutSheet();
     const detail =
       entry.status === 'paid'
         ? `实际到账 ${formatMoney(entry.netCents ?? 0)} · 申请 ${formatMoney(entry.grossCents)}`
         : entry.status === 'pending'
           ? `待处理 · 申请 ${formatMoney(entry.grossCents)} 计入在途`
           : `已取消 · 申请 ${formatMoney(entry.grossCents)}，不计入统计`;
-    toast.success(mode === 'edit' ? '出金记录已更新' : '已记录出金', {
-      description: `${entry.accountName} · ${detail}`,
-    });
+    toast.success(
+      wasMarkPaid ? '已标记到账' : mode === 'edit' ? '出金记录已更新' : '已记录出金',
+      { description: `${entry.accountName} · ${detail}` },
+    );
   };
 
   /* -------------------------- delete + undo -------------------------- */
@@ -310,7 +325,7 @@ export default function CashPage() {
             <Button
               variant="primary"
               icon={<ArrowDownToLine className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => setPayoutSheet({ open: true, payout: null })}
+              onClick={openPayoutCreate}
             >
               记出金
             </Button>
@@ -451,7 +466,7 @@ export default function CashPage() {
               <Button
                 variant="secondary"
                 icon={<ArrowDownToLine className="h-4 w-4" aria-hidden="true" />}
-                onClick={() => setPayoutSheet({ open: true, payout: null })}
+                onClick={openPayoutCreate}
               >
                 记出金
               </Button>
@@ -474,7 +489,7 @@ export default function CashPage() {
               { value: 'payout', label: '出金', count: payoutCount },
             ]}
           />
-          <span className="hidden text-[11.5px] text-ink-4 md:inline">
+          <span className="hidden text-[11.5px] text-ink-3 md:inline">
             成本按发生日 · 已到账按到账日 · 待处理 / 已取消按申请日
           </span>
         </div>
@@ -579,10 +594,8 @@ export default function CashPage() {
                 显示 <span className="font-mono text-ink-2">{filteredRows.length}</span> / {rows.length} 条记录
               </span>
               <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11.5px] tabular-nums text-ink-3">
-                <span>
-                  成本 {formatSignedMoney(-filteredSummary.costContributionCents)}
-                </span>
-                <span>已到账 {formatSignedMoney(filteredSummary.paidOutCents)}</span>
+                <span>成本 {formatMoney(filteredSummary.costContributionCents)}</span>
+                <span>已到账 {formatMoney(filteredSummary.paidOutCents)}</span>
                 {filteredSummary.pendingOutCents > 0 && (
                   <span>在途 {formatMoney(filteredSummary.pendingOutCents)}</span>
                 )}
@@ -593,7 +606,8 @@ export default function CashPage() {
                 rows={filteredRows}
                 onEditCost={(cost) => setCostSheet({ open: true, cost })}
                 onDeleteCost={(cost) => setDeleteTarget({ kind: 'cost', cost })}
-                onEditPayout={(payout) => setPayoutSheet({ open: true, payout })}
+                onEditPayout={openPayoutEdit}
+                onMarkPayoutPaid={openPayoutMarkPaid}
                 onDeletePayout={(payout) => setDeleteTarget({ kind: 'payout', payout })}
               />
             </div>
@@ -637,8 +651,8 @@ export default function CashPage() {
 
       <Panel noPadding>{ledgerBody}</Panel>
 
-      <p className="px-1 text-[11.5px] leading-relaxed text-ink-4">
-        口径：成本 100% 计入且不参与分成，费用返还冲减总成本；出金以「已到账」的实际到账净额计入已落袋，待处理按申请金额计入在途，已取消不计入任何统计。编辑或删除后，总览、账号与资金流水会同步刷新。
+      <p className="px-1 text-[12px] leading-relaxed text-ink-3">
+        口径：成本 100% 计入且不参与分成（流水行以 − 号珊瑚色显示支出、+ 号翠绿色显示返还），费用返还冲减总成本；出金以「已到账」的实际到账净额计入已落袋，待处理按申请金额计入在途，已取消不计入任何统计。编辑或删除后，总览、账号与资金流水会同步刷新。
       </p>
 
       <CostSheet
@@ -655,9 +669,10 @@ export default function CashPage() {
       <PayoutSheet
         open={payoutSheet.open}
         payout={payoutSheet.payout}
+        intent={payoutSheet.intent === 'mark-paid' ? 'mark-paid' : null}
         accounts={accounts}
         defaultAccountId={accountId !== 'all' ? accountId : null}
-        onClose={() => setPayoutSheet({ open: false, payout: null })}
+        onClose={closePayoutSheet}
         onSaved={handlePayoutSaved}
       />
 

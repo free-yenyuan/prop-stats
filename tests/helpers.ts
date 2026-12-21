@@ -469,9 +469,43 @@ export async function fillField(
 }
 
 /**
- * Close all visible toasts (they stack at bottom-right, z-80, and currently
- * overlap Sheet footer buttons — reported as a UI finding; tests dismiss them
- * before clicking sheet footers so flows are deterministic).
+ * Call the dev mock dispatcher directly from the page (mock profile only; dev server
+ * resolves `/src/lib/mock.ts`). Handy for arranging data before a UI assertion.
+ */
+export async function mockCall<T = unknown>(page: Page, command: string, args: unknown = {}): Promise<T> {
+  return (await page.evaluate(
+    async ({ cmd, a }) => {
+      const mod = (await import(/* @vite-ignore */ '/src/lib/mock.ts')) as {
+        mockDispatch: (command: string, args: unknown) => Promise<unknown>;
+      };
+      return mod.mockDispatch(cmd, a);
+    },
+    { cmd: command, a: args },
+  )) as T;
+}
+
+/**
+ * Open the account-detail 「更多」 overflow menu (MoreActionsMenu) and return the
+ * menu locator (role=menu, name 更多账号操作). Items: 复制账号 / 调整分成 / 编辑资料 / 删除账号.
+ */
+export async function openMoreMenu(page: Page): Promise<Locator> {
+  const trigger = page.locator('main').getByRole('button', { name: '更多', exact: true }).first();
+  await trigger.click();
+  const menu = page.getByRole('menu', { name: '更多账号操作' });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Click an item in the account-detail 「更多」 menu by its visible label. */
+export async function clickMoreAction(page: Page, label: string): Promise<void> {
+  const menu = await openMoreMenu(page);
+  await menu.getByRole('menuitem', { name: label }).click();
+}
+
+/**
+ * Close all visible toasts. (Phase 4: toasts moved top-center below the top bar, so they
+ * no longer overlap sheet footers; tests still dismiss them before sheet submits for
+ * deterministic screenshots/assertions.)
  */
 export async function dismissToasts(page: Page): Promise<void> {
   const closeButtons = page.getByRole('button', { name: '关闭通知' });

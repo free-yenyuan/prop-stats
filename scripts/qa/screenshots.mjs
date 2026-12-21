@@ -15,13 +15,17 @@
  *   screenshots/<width>/settings.png        (#/settings)
  *
  * Extra UI states (mock mode, every width):
- *   cash-sheet-cost.png, cash-sheet-payout.png, account-detail-split.png,
- *   account-detail-cash.png, copy-account-sheet.png, command-palette.png,
- *   accounts-status-menu.png, settings-sync-sheet.png, settings-currency.png,
- *   dashboard-cny.png, import-preview.png, import-receipt.png, import-duplicates.png
+ *   cash-sheet-cost.png, cash-sheet-payout.png, cash-sheet-payout-paid.png,
+ *   account-detail-split.png, account-detail-cash.png, account-detail-more.png,
+ *   copy-account-sheet.png, command-palette.png, accounts-status-menu.png,
+ *   settings-sync-sheet.png, settings-currency.png, dashboard-cny.png,
+ *   import-preview.png, import-receipt.png, import-duplicates.png
+ *   + 1440/import-rules-expanded.png, 1440/import-new-firm-sheet.png,
  *   + 768/toast-sheet.png (F-01: top-center toast while the 新建账号 sheet is open)
  * Notes: accounts.png at 768 shows the card fallback; account-detail.png at 768 shows the
  * daily P&L card fallback; settings-currency.png & dashboard-cny.png are captured in CNY.
+ * import-new-firm-sheet.png is captured from a fresh mock state through the real in-page
+ * 新建机构 flow (no firm pre-seeded); import-duplicates.png shows the Phase 4 neutral state.
  *
  * After seeding the demo through the real UI (click 载入示例数据) and extracting the
  * account id, the script adds a cost + paid payout + pending payout through the dev mock
@@ -140,6 +144,18 @@ async function dismissToasts(page) {
     await close.first().click({ timeout: 600 }).catch(() => undefined);
     await page.waitForTimeout(60);
   }
+}
+
+/** Select an option in a native `<select>` by a substring of its visible label. */
+async function selectByText(page, label, text) {
+  const select = page.getByLabel(label).first();
+  const value = await select.evaluate((el, needle) => {
+    const options = Array.from(/** @type {HTMLSelectElement} */ (el).options);
+    const match = options.find((o) => (o.textContent ?? '').includes(needle) && !o.disabled);
+    return match ? match.value : null;
+  }, text);
+  if (value === null) throw new Error(`selectByText: no option containing "${text}" in ${label}`);
+  await select.selectOption(value);
 }
 
 /** @param {import('playwright').Page} page */
@@ -517,6 +533,28 @@ async function main() {
       }
       await closeDialogWithEscape();
 
+      // 记出金 → 已到账: net blank, save disabled, 按估算填入 offered (Phase 4 no-auto-fill).
+      await go('/cash?new=payout');
+      {
+        const dlg = page.getByRole('dialog', { name: '记出金' });
+        await dlg.waitFor({ state: 'visible', timeout: 8000 }).catch(() => undefined);
+        if (await dlg.isVisible().catch(() => false)) {
+          try {
+            await selectByText(dlg, '出金账号', 'Apex 50K');
+            await dlg.getByLabel('申请日期').fill('2026-12-21');
+            await dlg.getByLabel('申请金额').fill('1000');
+            await dlg.getByRole('radio', { name: '已到账' }).click();
+            await page.waitForTimeout(250);
+            await snap('cash-sheet-payout-paid', { fullPage: false });
+          } catch (err) {
+            skipped.push(`${viewport.width} cash-sheet-payout-paid: ${err instanceof Error ? err.message : String(err)}`);
+          }
+          await closeDialogWithEscape();
+        } else {
+          skipped.push(`${viewport.width} cash-sheet-payout-paid: sheet did not open`);
+        }
+      }
+
       // Account detail → 分成与状态 tab
       await go(`/accounts/${encodeURIComponent(accountId)}`);
       const splitTab = page.getByRole('tab', { name: /分成与状态/ });
@@ -532,6 +570,20 @@ async function main() {
       if (await cashTab.isVisible().catch(() => false)) {
         await cashTab.click();
         await snap('account-detail-cash');
+      }
+
+      // Account detail header → 更多 overflow menu (复制账号 / 调整分成 / 编辑资料 / 删除账号)
+      await go(`/accounts/${encodeURIComponent(accountId)}`);
+      const moreBtn = page.locator('main').getByRole('button', { name: '更多', exact: true }).first();
+      if (await moreBtn.isVisible().catch(() => false)) {
+        await moreBtn.click();
+        await page.getByRole('menu', { name: '更多账号操作' }).waitFor({ state: 'visible', timeout: 4000 }).catch(() => undefined);
+        await page.waitForTimeout(220);
+        await snap('account-detail-more', { fullPage: false });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(180);
+      } else {
+        skipped.push(`${viewport.width} account-detail-more: 更多 button not found`);
       }
 
       // 复制账号 sheet (from the list row icon button; also in the card fallback at 768)
@@ -660,20 +712,26 @@ async function main() {
   }
 
   /* ------------------------------------------------------------------ */
-  /* Phase C: import preview / receipt / duplicates (fresh mock state)   */
+  /* Phase C: import preview / in-page firm / receipt / duplicates       */
   /* ------------------------------------------------------------------ */
   if (!IS_HTTP) {
     try {
       phase = 'import-preview-setup';
+      currentViewport = VIEWPORTS[0];
+      await page.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
       await resetMock(page);
-      await page.evaluate(async () => {
-        const mock = await import('/src/lib/mock.ts');
-        await mock.mockDispatch('save_firm', { name: 'Helios Capital', defaultSplitBps: 9000, notes: '' });
-      });
-      // Full reload so the import workspace refetches bootstrap (it now includes Helios Capital).
-      await page.goto(`${BASE_URL}/#/import`, { waitUntil: 'domcontentloaded' });
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await waitForApp(page);
+
+      // Fresh import workspace (no firms yet): rules disclosure collapsed, expands on click.
+      await go('/import');
+      const rules = page.getByTestId('import-rules');
+      await rules.waitFor({ state: 'visible', timeout: 8000 });
+      const rulesToggle = rules.getByRole('button').first();
+      await rulesToggle.click();
+      await page.waitForTimeout(200);
+      await snap('import-rules-expanded', { fullPage: true });
+      await rulesToggle.click();
+      await page.waitForTimeout(180);
+
       const fileInput = page.locator('input[type=file]').first();
       await fileInput.setInputFiles(SAMPLE_FILES);
       await page.getByTestId('import-workspace').getByText('文件明细 ·').waitFor({ state: 'visible', timeout: 15_000 });
@@ -681,6 +739,19 @@ async function main() {
       await ext.getByRole('radio', { name: '新建账号' }).click();
       await ext.getByLabel('账号名称').fill('Helios 50K');
       await ext.getByLabel('账号规模').fill('50000');
+      // No firms yet → in-page 新建机构 opens FirmSheet without leaving #/import.
+      const newFirmBtn = ext.getByRole('button', { name: '新建机构' });
+      await newFirmBtn.waitFor({ state: 'visible', timeout: 8000 });
+      await newFirmBtn.click();
+      const firmDlg = page.getByRole('dialog', { name: '新建机构' });
+      await firmDlg.waitFor({ state: 'visible', timeout: 8000 });
+      await firmDlg.getByLabel('机构名称').fill('Helios Capital');
+      await firmDlg.getByLabel('默认分成比例').fill('90');
+      await firmDlg.getByLabel('备注（可选）').fill('导入页内创建');
+      await page.waitForTimeout(200);
+      await snap('import-new-firm-sheet', { fullPage: false });
+      await firmDlg.getByRole('button', { name: '创建机构' }).click();
+      await firmDlg.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => undefined);
       // Wait until the preview is committable and no refresh is in flight.
       const workspace = page.getByTestId('import-workspace');
       await workspace.getByText('可以提交导入').first().waitFor({ state: 'visible', timeout: 15_000 });
@@ -695,7 +766,7 @@ async function main() {
         await snap('import-preview', { fullPage: true });
       }
 
-      // Commit → receipt
+      // Commit → receipt (workspace cleared; no pending wording)
       currentViewport = VIEWPORTS[0];
       await page.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
       await page.getByRole('group', { name: '提交导入' }).getByRole('button', { name: /确认导入/ }).click();
@@ -708,14 +779,14 @@ async function main() {
         await snap('import-receipt', { fullPage: true });
       }
 
-      // Duplicate re-upload state
+      // Duplicate re-upload state: neutral 无新增记录 (Phase 4)
       currentViewport = VIEWPORTS[0];
       await page.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
       const continueBtn = page.getByRole('button', { name: '继续导入' });
       if (await continueBtn.isVisible().catch(() => false)) await continueBtn.click();
       await page.waitForTimeout(300);
       await page.locator('input[type=file]').first().setInputFiles(SAMPLE_FILES);
-      await workspace.getByText('暂不可提交').first().waitFor({ state: 'visible', timeout: 15_000 });
+      await workspace.getByText('无新增记录').first().waitFor({ state: 'visible', timeout: 15_000 });
       await page.waitForFunction(() => {
         const w = document.querySelector('[data-testid="import-workspace"]');
         return !!w && !w.querySelector('[aria-busy="true"]') && Array.from(w.querySelectorAll('span,div,button')).some((el) => el.textContent?.trim() === '已导入过');

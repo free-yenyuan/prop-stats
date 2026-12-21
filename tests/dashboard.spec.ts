@@ -93,8 +93,28 @@ test.describe('Dashboard (mock)', () => {
     await seriesRadio(/交易累计 · 分成后/).click();
     await expect(chart).toContainText('+$1,678.72');
 
+    // Cumulative chart: zero tick is "$0" in USD mode (data-axis-zero marker).
+    const cumulativeZero = main.locator('[data-testid="cumulative-axis-tick"][data-axis-zero="true"]');
+    await expect(cumulativeZero).toHaveCount(1);
+    await expect(cumulativeZero).toHaveText('$0');
+
+    // Daily P&L chart: y-axis ticks, zero baseline, max-profit/max-loss day callouts.
+    const dailyChart = main.getByTestId('daily-pnl-chart');
+    const dailyTicks = dailyChart.getByTestId('daily-axis-tick');
+    expect(await dailyTicks.count()).toBeGreaterThanOrEqual(3);
+    await expect(dailyChart.locator('[data-testid="daily-axis-tick"][data-axis-zero="true"]')).toHaveText('$0');
+    await expect(dailyTicks.filter({ hasText: '−$500' })).toHaveCount(1);
+    await expect(dailyTicks.filter({ hasText: '$1K' })).toHaveCount(1);
+    const extremes = main.getByTestId('daily-extremes');
+    await expect(extremes).toContainText('最大盈利日');
+    await expect(extremes).toContainText('12/03');
+    await expect(extremes).toContainText('+$537.80');
+    await expect(extremes).toContainText('最大亏损日');
+    await expect(extremes).toContainText('12/11');
+    await expect(extremes).toContainText('−$490.27');
+
     // Bars expose pre/post values for keyboard users.
-    const bars = main.getByRole('group', { name: '每日盈亏柱状分布' }).getByRole('button');
+    const bars = main.getByRole('group', { name: /每日盈亏柱状图/ }).getByRole('button');
     await expect(bars).toHaveCount(11);
     await expect(bars.first()).toHaveAttribute('aria-label', /2026年12月2日，分成前 \+\$533\.02，分成后 \+\$479\.72/);
 

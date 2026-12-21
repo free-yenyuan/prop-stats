@@ -15,9 +15,12 @@ import {
   type SegmentedOption,
 } from '@/components/ui';
 import { cn, formatDateCN, formatDateDot } from '@/lib/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import type { DashboardResponse } from '@/lib/types';
 import {
   buildDashboardChartData,
+  computeChartYAxis,
+  computeXTickIndices,
   formatAxisMoney,
   moneyTone,
   signedMoney,
@@ -56,62 +59,6 @@ const SERIES_OPTIONS: ReadonlyArray<SegmentedOption<CumulativeSeriesKey>> = [
   { value: 'post', label: '交易累计 · 分成后' },
 ];
 
-function niceNum(range: number, round: boolean): number {
-  if (!Number.isFinite(range) || range <= 0) return 1;
-  const exponent = Math.floor(Math.log10(range));
-  const fraction = range / 10 ** exponent;
-  let niceFraction: number;
-  if (round) {
-    if (fraction < 1.5) niceFraction = 1;
-    else if (fraction < 3) niceFraction = 2;
-    else if (fraction < 7) niceFraction = 5;
-    else niceFraction = 10;
-  } else if (fraction <= 1) niceFraction = 1;
-  else if (fraction <= 2) niceFraction = 2;
-  else if (fraction <= 5) niceFraction = 5;
-  else niceFraction = 10;
-  return niceFraction * 10 ** exponent;
-}
-
-function computeYAxis(values: number[]): { min: number; max: number; ticks: number[] } {
-  const dataMin = Math.min(0, ...values);
-  const dataMax = Math.max(0, ...values);
-
-  if (dataMin === 0 && dataMax === 0) {
-    return { min: -100, max: 100, ticks: [-100, 0, 100] };
-  }
-
-  let paddedMin = dataMin;
-  let paddedMax = dataMax;
-  if (dataMin === dataMax) {
-    const pad = Math.max(Math.abs(dataMin) * 0.15, 100);
-    paddedMin -= pad;
-    paddedMax += pad;
-  }
-
-  const range = niceNum(paddedMax - paddedMin, false);
-  const step = niceNum(range / 3, true);
-  const min = Math.floor(paddedMin / step) * step;
-  const max = Math.ceil(paddedMax / step) * step;
-  const ticks: number[] = [];
-  const count = Math.max(1, Math.round((max - min) / step));
-  for (let i = 0; i <= count; i += 1) ticks.push(Math.round(min + i * step));
-  return { min, max, ticks };
-}
-
-function xTickIndices(count: number, maxTicks: number): number[] {
-  if (count <= maxTicks) return Array.from({ length: count }, (_, i) => i);
-  const step = Math.max(1, Math.ceil((count - 1) / (maxTicks - 1)));
-  const out: number[] = [];
-  for (let i = 0; i < count; i += step) out.push(i);
-  const last = count - 1;
-  if (out[out.length - 1] !== last) {
-    if (last - out[out.length - 1] < step * 0.6) out[out.length - 1] = last;
-    else out.push(last);
-  }
-  return out;
-}
-
 function useElementWidth(): [(node: HTMLDivElement | null) => void, number] {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -149,7 +96,7 @@ function CumulativeLineChart({ dates, points, color, seriesLabel }: CumulativeLi
 
   const n = points.length;
   const chartWidth = measuredWidth > 0 ? measuredWidth : 640;
-  const height = chartWidth < 560 ? 232 : 282;
+  const height = chartWidth < 560 ? 212 : 250;
 
   useEffect(() => {
     setHoverIndex((prev) => {
@@ -159,9 +106,9 @@ function CumulativeLineChart({ dates, points, color, seriesLabel }: CumulativeLi
   }, [n]);
 
   const values = points.map((p) => p.value);
-  const axis = computeYAxis(values);
+  const axis = computeChartYAxis(values);
 
-  const left = chartWidth < 420 ? 50 : 58;
+  const left = 56;
   const right = 14;
   const top = 16;
   const bottom = 28;
@@ -233,13 +180,14 @@ function CumulativeLineChart({ dates, points, color, seriesLabel }: CumulativeLi
   };
 
   const maxXTicks = chartWidth < 420 ? 4 : chartWidth < 760 ? 6 : 8;
-  const xTicks = xTickIndices(n, maxXTicks);
+  const xTicks = computeXTickIndices(n, maxXTicks);
 
   return (
     <div
       ref={setNode}
       role="group"
       tabIndex={0}
+      data-testid="cumulative-chart"
       aria-label={`累计走势图：${chartSummary} 使用左右方向键逐日查看数值。`}
       className="relative mt-4 rounded-md"
       onPointerMove={handlePointer}
@@ -292,7 +240,9 @@ function CumulativeLineChart({ dates, points, color, seriesLabel }: CumulativeLi
                 y={y}
                 textAnchor="end"
                 dominantBaseline="middle"
-                fontSize={10.5}
+                data-testid="cumulative-axis-tick"
+                data-axis-zero={isZero ? 'true' : undefined}
+                fontSize={11}
                 fill={isZero ? 'var(--ink-2)' : 'var(--ink-3)'}
                 fontFamily="var(--font-mono)"
               >
@@ -310,7 +260,7 @@ function CumulativeLineChart({ dates, points, color, seriesLabel }: CumulativeLi
               x={xFor(index)}
               y={height - 8}
               textAnchor={anchor}
-              fontSize={10.5}
+              fontSize={11}
               fill="var(--ink-3)"
               fontFamily="var(--font-mono)"
             >
@@ -378,7 +328,7 @@ function CumulativeLineChart({ dates, points, color, seriesLabel }: CumulativeLi
           <div className={cn('mt-1 font-mono text-[14px] font-medium tabular-nums', toneTextClass(activePoint.value))}>
             {signedMoney(activePoint.value)}
           </div>
-          <div className="mt-1 flex items-center justify-between gap-2 text-[10.5px]">
+          <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
             <span className="text-ink-3">当日变动</span>
             <span className={cn('font-mono tabular-nums', toneTextClass(activePoint.delta, 'text-ink-3'))}>
               {activePoint.delta === 0 ? '无变动' : signedMoney(activePoint.delta)}
@@ -405,11 +355,12 @@ export interface CumulativeChartPanelProps {
 }
 
 export function CumulativeChartPanel({ data, from, to }: CumulativeChartPanelProps) {
+  useDisplayCurrency();
   const [selectedSeries, setSelectedSeries] = useState<CumulativeSeriesKey | null>(null);
   const chart = useMemo(() => buildDashboardChartData(data, from, to), [data, from, to]);
 
-  // Until cash flows exist, a $0 cash line hides the trading result; show
-  // post-split trading P&L by default whenever there is trading activity.
+  // Until cash flows exist, a flat zero cash line hides the trading result;
+  // show post-split trading P&L by default whenever there is trading activity.
   const defaultSeries = useMemo<CumulativeSeriesKey>(() => {
     const hasCashFlowActivity = data.cashFlows.some(
       (row) => row.netCents !== 0 || row.costsCents !== 0 || row.payoutsCents !== 0,
@@ -430,7 +381,7 @@ export function CumulativeChartPanel({ data, from, to }: CumulativeChartPanelPro
   return (
     <Panel
       title="累计走势"
-      subtitle="连续日历轴 · 按当前区间累计"
+      subtitle="连续日历轴"
       actions={
         <div className="max-w-full overflow-x-auto">
           <SegmentedControl<CumulativeSeriesKey>

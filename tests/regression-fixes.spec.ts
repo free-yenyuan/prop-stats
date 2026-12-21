@@ -320,6 +320,15 @@ test.describe('Phase 3 regression fixes (mock)', () => {
     const accId = accounts[0].id;
     await mockCall(page, 'save_cost', { accountId: accId, category: 'reset', amountCents: 12500, incurredOn: '2026-12-05', note: '重置费用' });
     await mockCall(page, 'save_cost', { accountId: accId, category: 'data', amountCents: 4900, incurredOn: '2026-12-08', note: '数据费' });
+    await mockCall(page, 'save_payout', {
+      accountId: accId,
+      requestedOn: '2026-12-14',
+      status: 'paid',
+      paidOn: '2026-12-18',
+      grossCents: 100000,
+      netCents: 90000,
+      note: '首次出金',
+    });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForSettled(page);
 
@@ -351,14 +360,23 @@ test.describe('Phase 3 regression fixes (mock)', () => {
     await expect(page.getByRole('heading', { name: 'Apex 50K', level: 1 })).toBeVisible();
     await waitForSettled(page);
 
-    // F-07: the "− 总成本 $174.00" line is grouped on one line inside the KPI card.
+    // F-07 (Phase 4 condensed KPI): the "− 总成本 $174.00" line is grouped on one line inside
+    // the 分成后净收益（扣成本） card (now a div.whitespace-nowrap).
     const kpi = main.locator('section[aria-label="账号关键指标"]');
     await expect(kpi).toContainText(/分成后净收益（扣成本）\s*\+?\$1,504\.72/);
+    await expect(kpi).toContainText('到账出金 $900.00');
+    await expect(kpi).toContainText('− 总成本 $174.00');
+    await expect(kpi).toContainText(/=\s*已落袋\s*\+\$726\.00/);
+    await expect(kpi).toContainText('回本进度');
+    await expect(kpi).toContainText('到账出金（含在途）');
+    await expect(kpi).toContainText('分成前 → 分成后交易净收益');
+    await expect(kpi).toContainText('交易天数');
+    await expect(kpi).toContainText('Tradovate 余额');
     const costLines = await kpi.evaluate((root) => {
-      const spans = Array.from(root.querySelectorAll('span.whitespace-nowrap')).filter(
+      const matches = Array.from(root.querySelectorAll<HTMLElement>('.whitespace-nowrap')).filter(
         (el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim() === '− 总成本 $174.00',
       );
-      return spans.map((el) => ({
+      return matches.map((el) => ({
         height: Math.round(el.getBoundingClientRect().height),
         rects: el.getClientRects().length,
         parentText: (el.parentElement?.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -395,6 +413,18 @@ test.describe('Phase 3 regression fixes (mock)', () => {
     expect(crumb768).not.toContain('ID ·');
     expect(crumb768).not.toContain('acc_');
     expect(crumb768).toBe('账号 账号详情');
+    expect(await docFitsViewport(page)).toBe(true);
+
+    // Phase 4 condensed KPI: the detail tabs are visible within the first 768×1024 screen (no scroll).
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    const tabBox = await page.getByRole('tab', { name: /收益明细/ }).boundingBox();
+    expect(tabBox, 'detail tabs should be rendered').toBeTruthy();
+    expect(tabBox!.y).toBeGreaterThan(0);
+    expect(tabBox!.y + tabBox!.height, 'detail tabs must sit inside the first 768×1024 screen').toBeLessThanOrEqual(1024);
+    const kpiBox = await kpi.boundingBox();
+    expect(kpiBox!.y + kpiBox!.height).toBeLessThanOrEqual(tabBox!.y + tabBox!.height);
+    // No page-level horizontal overflow at 768 after the KPI condensing.
     expect(await docFitsViewport(page)).toBe(true);
 
     await diag.attach(testInfo);

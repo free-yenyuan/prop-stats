@@ -286,7 +286,7 @@ function CostForm({
           <div
             className={cn(
               'shrink-0 font-mono text-[18px] font-medium tabular-nums',
-              impactCents === null ? 'text-ink-4' : isRefund ? 'text-profit' : 'text-loss',
+              impactCents === null ? 'text-ink-3' : isRefund ? 'text-profit' : 'text-loss',
             )}
           >
             {impactCents === null ? '—' : formatSignedMoney(impactCents)}

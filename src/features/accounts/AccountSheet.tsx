@@ -1,5 +1,4 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Info } from 'lucide-react';
 import {
   Button,
   DateInput,
@@ -199,7 +198,7 @@ export function AccountSheet({
         invalidateQueries(LEDGER_INVALIDATION);
         toast.success(isDuplicate ? '账号已复制' : '账号已创建', {
           description: isDuplicate
-            ? `${trimmedName} · ${ACCOUNT_STATUS_LABELS[status]} · 分成 ${formatSplitRate(created.currentSplitBps)}（仅复制配置，无盈亏/成本/出金/导入记录）`
+            ? `${trimmedName} · ${ACCOUNT_STATUS_LABELS[status]} · 分成 ${formatSplitRate(created.currentSplitBps)}（仅复制配置）`
             : `${trimmedName} · ${ACCOUNT_STATUS_LABELS[status]} · 分成 ${formatSplitRate(created.currentSplitBps)}`,
         });
         onSaved?.(created);
@@ -216,15 +215,12 @@ export function AccountSheet({
     if (!submitting) onClose();
   };
 
-  const splitHint = (() => {
-    if (customSplitBps !== null) {
-      return `将使用自定义 ${formatSplitRate(customSplitBps)}（${SPLIT_SOURCE_LABELS.account_override}），不继承机构或类型默认。`;
-    }
-    const origin = inherited.source === 'account_type' && selectedPlan
-      ? `账号类型「${selectedPlan.name}」`
-      : `机构「${firm?.name ?? '—'}」默认`;
-    return `留空 = 继承${origin}：${formatSplitRate(inherited.bps)}（${SPLIT_SOURCE_LABELS[inherited.source]}）。`;
-  })();
+  const splitHint =
+    customSplitBps !== null
+      ? `使用自定义 ${formatSplitRate(customSplitBps)}（${SPLIT_SOURCE_LABELS.account_override}），不继承默认。`
+      : inherited.source === 'account_type' && selectedPlan
+        ? `留空继承账号类型「${selectedPlan.name}」：${formatSplitRate(inherited.bps)}（${SPLIT_SOURCE_LABELS.account_type}）。`
+        : `留空继承机构默认：${formatSplitRate(inherited.bps)}（${SPLIT_SOURCE_LABELS.firm_default}）。`;
 
   return (
     <Sheet
@@ -235,7 +231,7 @@ export function AccountSheet({
         isEdit
           ? `修改「${account?.name ?? ''}」的基础资料；状态与分成比例请在账号详情中调整。`
           : isDuplicate
-            ? `已从「${account?.name ?? ''}」复制账号配置；不会复制盈亏、成本、出金、交易与导入记录。`
+            ? `仅复制「${account?.name ?? ''}」的账号配置（机构、类型、规模、备注、分成规则）；不复制盈亏、成本、出金、交易、导入记录与状态历史。`
             : '登记一个评估、资金或实盘账号，并设置初始状态与分成规则。'
       }
       width="lg"
@@ -252,16 +248,6 @@ export function AccountSheet({
     >
       <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-4">
         {submitError && <InlineError compact title="保存失败" message={submitError} />}
-
-        {isDuplicate && account && (
-          <div className="flex items-start gap-2 rounded-md border border-info-line bg-info-soft/55 px-3 py-2.5 text-xs leading-relaxed text-ink-2">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-info" aria-hidden="true" />
-            <span>
-              仅复制「{account.name}」的账号配置（机构、类型、规模、备注与分成规则）。新账号默认状态为{' '}
-              <span className="font-medium text-ink">Eval</span>、开户日期为今天；不会复制 Tradovate ID、盈亏、成本、出金、手工收益、导入记录或状态历史。初始成本需重新填写（可选）。
-            </span>
-          </div>
-        )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
@@ -392,26 +378,20 @@ export function AccountSheet({
 
         {!isEdit && (
           <div className="rounded-lg border border-line bg-surface-2/40 p-3.5">
-            <p className="text-xs leading-relaxed text-ink-3">
-              交易员分成百分比（0 ~ 100%）。留空则按账号类型或机构默认继承；填写后来源记为「
-              {SPLIT_SOURCE_LABELS.account_override}」。
-            </p>
-            <div className="mt-3">
-              <PercentInput
-                ref={splitRef}
-                label="自定义分成比例（可选）"
-                value={customSplitBps}
-                onChange={(bps) => {
-                  setCustomSplitBps(bps);
-                  clearError('split');
-                }}
-                presets={[8000, 9000, 10000]}
-                placeholder={`留空继承 ${formatSplitRate(inherited.bps)}`}
-                error={errors.split}
-                hint={splitHint}
-                disabled={submitting}
-              />
-            </div>
+            <PercentInput
+              ref={splitRef}
+              label="自定义分成比例（可选）"
+              value={customSplitBps}
+              onChange={(bps) => {
+                setCustomSplitBps(bps);
+                clearError('split');
+              }}
+              presets={[8000, 9000, 10000]}
+              placeholder="继承默认"
+              error={errors.split}
+              hint={splitHint}
+              disabled={submitting}
+            />
           </div>
         )}
 

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { ArrowRight, Building2 } from 'lucide-react';
 import { EmptyState, Panel } from '@/components/ui';
+import { useDisplayCurrency } from '@/lib/currency';
 import { cn, firmAccent, formatMoney } from '@/lib/format';
 import type { FirmBreakdown } from '@/lib/types';
 import { ActionLink } from './parts';
@@ -80,6 +81,7 @@ function buildFirmBar(
 }
 
 export function FirmsBreakdown({ firms }: FirmsBreakdownProps) {
+  useDisplayCurrency();
   const sorted = useMemo(() => sortFirmsByCashNet(firms), [firms]);
   const totalPaidOut = useMemo(
     () => sorted.reduce((sum, firm) => sum + Math.max(0, firm.paidOutCents), 0),
@@ -157,7 +159,7 @@ export function FirmsBreakdown({ firms }: FirmsBreakdownProps) {
 
                 {bar && (
                   <div className="mt-3">
-                    <div className="flex items-center justify-between gap-2 text-[10px] text-ink-3">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-ink-3">
                       <span>{bar.label}</span>
                       <span className="font-mono tabular-nums text-ink-2">{bar.valueLabel}</span>
                     </div>

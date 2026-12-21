@@ -39,10 +39,77 @@ export function toneTextClass(cents: number, neutralClass = 'text-ink'): string 
   return neutralClass;
 }
 
-/** Compact label for SVG axis ticks, e.g. "$1.2K", "−$500", "$0". */
+/** Compact label for SVG/chart axis ticks, e.g. "$1.2K", "−$500", "$0" or "¥0" in CNY. */
 export function formatAxisMoney(cents: number): string {
-  if (cents === 0) return '$0';
+  if (cents === 0) return formatMoney(0, { compact: true });
   return formatMoney(cents, { compact: true, sign: 'auto' });
+}
+
+export interface ChartYAxis {
+  min: number;
+  max: number;
+  ticks: number[];
+}
+
+function niceNum(range: number, round: boolean): number {
+  if (!Number.isFinite(range) || range <= 0) return 1;
+  const exponent = Math.floor(Math.log10(range));
+  const fraction = range / 10 ** exponent;
+  let niceFraction: number;
+  if (round) {
+    if (fraction < 1.5) niceFraction = 1;
+    else if (fraction < 3) niceFraction = 2;
+    else if (fraction < 7) niceFraction = 5;
+    else niceFraction = 10;
+  } else if (fraction <= 1) niceFraction = 1;
+  else if (fraction <= 2) niceFraction = 2;
+  else if (fraction <= 5) niceFraction = 5;
+  else niceFraction = 10;
+  return niceFraction * 10 ** exponent;
+}
+
+/**
+ * Shared y-axis scale for the cumulative line and daily bar charts.
+ * Always includes zero so both charts draw around the same zero baseline.
+ */
+export function computeChartYAxis(values: number[], targetTicks = 4): ChartYAxis {
+  const dataMin = Math.min(0, ...values);
+  const dataMax = Math.max(0, ...values);
+
+  if (dataMin === 0 && dataMax === 0) {
+    return { min: -100, max: 100, ticks: [-100, 0, 100] };
+  }
+
+  let paddedMin = dataMin;
+  let paddedMax = dataMax;
+  if (dataMin === dataMax) {
+    const pad = Math.max(Math.abs(dataMin) * 0.15, 100);
+    paddedMin -= pad;
+    paddedMax += pad;
+  }
+
+  const range = niceNum(paddedMax - paddedMin, false);
+  const step = niceNum(range / Math.max(1, targetTicks - 1), true);
+  const min = Math.floor(paddedMin / step) * step;
+  const max = Math.ceil(paddedMax / step) * step;
+  const ticks: number[] = [];
+  const count = Math.max(1, Math.round((max - min) / step));
+  for (let i = 0; i <= count; i += 1) ticks.push(Math.round(min + i * step));
+  return { min, max, ticks };
+}
+
+/** Evenly distributed x-axis tick indices (always includes first/last). */
+export function computeXTickIndices(count: number, maxTicks: number): number[] {
+  if (count <= maxTicks) return Array.from({ length: count }, (_, i) => i);
+  const step = Math.max(1, Math.ceil((count - 1) / (maxTicks - 1)));
+  const out: number[] = [];
+  for (let i = 0; i < count; i += step) out.push(i);
+  const last = count - 1;
+  if (out[out.length - 1] !== last) {
+    if (last - out[out.length - 1] < step * 0.6) out[out.length - 1] = last;
+    else out.push(last);
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */

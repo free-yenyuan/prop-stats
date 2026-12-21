@@ -10,6 +10,7 @@ import { invalidateQueries, LEDGER_INVALIDATION, useApiQuery } from '@/lib/query
 import { useToast, type ToastApi } from '@/components/ui';
 import type {
   CashEventKind,
+  Firm,
   ImportCommitResponse,
   ImportPreviewResponse,
   ImportRequest,
@@ -241,7 +242,8 @@ export function useImportWorkspace() {
     });
   }, []);
 
-  const clearFiles = useCallback(() => {
+  /** Reset files, preview and drafts; optionally keep the success receipt visible. */
+  const resetWorkspace = useCallback((clearReceipt: boolean) => {
     filesRef.current = [];
     seqRef.current += 1;
     setFiles([]);
@@ -254,8 +256,42 @@ export function useImportWorkspace() {
     setPreviewLoading(false);
     setPreviewError(null);
     setCommitError(null);
-    setReceipt(null);
+    if (clearReceipt) setReceipt(null);
   }, []);
+
+  const clearFiles = useCallback(() => resetWorkspace(true), [resetWorkspace]);
+
+  /**
+   * Called after the in-page "新建机构" sheet saves: patch bootstrap immediately so
+   * selects see the firm, then bind it to any create resolution that had no firm yet.
+   */
+  const setBootstrapData = bootstrapQuery.setData;
+  const bootstrapDataRef = useRef(bootstrapQuery.data);
+  bootstrapDataRef.current = bootstrapQuery.data;
+  const applyCreatedFirm = useCallback(
+    (firm: Firm) => {
+      const currentBootstrap = bootstrapDataRef.current;
+      if (currentBootstrap) {
+        setBootstrapData((prev) => {
+          const base = prev ?? currentBootstrap;
+          return { ...base, firms: [...base.firms.filter((f) => f.id !== firm.id), firm] };
+        });
+      }
+      setResolutionsState((prev) => {
+        let changed = false;
+        const next: ResolutionDrafts = { ...prev };
+        for (const [externalId, draft] of Object.entries(prev)) {
+          if (draft.mode === 'create' && draft.create && !draft.create.firmId) {
+            next[externalId] = { ...draft, create: { ...draft.create, firmId: firm.id } };
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+      setCommitError(null);
+    },
+    [setBootstrapData],
+  );
 
   /* ---------------- Resolution / assignment / mapping handlers ---------------- */
 
@@ -328,18 +364,9 @@ export function useImportWorkspace() {
     try {
       const result = await api.commitImport(request);
       setReceipt({ result, at: result.files[0]?.importedAt ?? new Date().toISOString() });
-      // Every external account in the committed files now has an alias (existing, created,
-      // or skipped = still unmapped). Drop local drafts so the re-preview reflects the ledger.
-      setResolutionsState({});
-      setPerformanceAssignments((prev) => {
-        let changed = false;
-        const next: Record<string, string> = {};
-        for (const [fileName, target] of Object.entries(prev)) {
-          if (target.startsWith('new:')) changed = true;
-          else next[fileName] = target;
-        }
-        return changed ? next : prev;
-      });
+      // The committed files are now in the ledger: clear the workspace immediately so the
+      // success receipt is the focus and no duplicate/"blocked" preview lingers below it.
+      resetWorkspace(false);
       invalidateQueries(LEDGER_INVALIDATION);
       notify.success(
         '导入完成',
@@ -347,8 +374,6 @@ export function useImportWorkspace() {
           result.accountsCreated.length > 0 ? `，新建 ${result.accountsCreated.length} 个账号` : ''
         }。`,
       );
-      // Recompute the preview: the same files are now duplicates / already imported.
-      setPreviewNonce((n) => n + 1);
     } catch (err) {
       const message = errorMessage(err, '导入失败，请重试');
       setCommitError(message);
@@ -356,7 +381,7 @@ export function useImportWorkspace() {
     } finally {
       setCommitting(false);
     }
-  }, [preview, previewKey, requestKey, previewLoading, committing, request, notify]);
+  }, [preview, previewKey, requestKey, previewLoading, committing, request, notify, resetWorkspace]);
 
   /* ---------------- Rollback ---------------- */
 
@@ -414,6 +439,7 @@ export function useImportWorkspace() {
     addFiles,
     removeFile,
     clearFiles,
+    applyCreatedFirm,
     setResolution,
     setPerformanceAssignment,
     setTypeMapping,

@@ -47,6 +47,7 @@ import { CostSheet } from '@/features/accounts/CostSheet';
 import { DeleteAccountDialog } from '@/features/accounts/DeleteAccountDialog';
 import { FirmMark } from '@/features/accounts/FirmMark';
 import { ManualPnlSheet } from '@/features/accounts/ManualPnlSheet';
+import { MoreActionsMenu } from '@/features/accounts/MoreActionsMenu';
 import { PayoutSheet } from '@/features/accounts/PayoutSheet';
 import { SplitSheet } from '@/features/accounts/SplitSheet';
 import { StatusMenu } from '@/features/accounts/StatusMenu';
@@ -144,6 +145,7 @@ export default function AccountDetailPage() {
   const [sheetNonce, setSheetNonce] = useState(0);
   const [editingCost, setEditingCost] = useState<CostEntry | null>(null);
   const [editingPayout, setEditingPayout] = useState<PayoutEntry | null>(null);
+  const [payoutIntent, setPayoutIntent] = useState<'mark-paid' | null>(null);
   const [editingManual, setEditingManual] = useState<ManualPnlEntry | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -154,6 +156,7 @@ export default function AccountDetailPage() {
     setSheet(null);
     setEditingCost(null);
     setEditingPayout(null);
+    setPayoutIntent(null);
     setEditingManual(null);
     setDeleteOpen(false);
     setTab('pnl');
@@ -165,6 +168,7 @@ export default function AccountDetailPage() {
     if ((QUERY_SHEETS as ReadonlyArray<string>).includes(newParam)) {
       setEditingCost(null);
       setEditingPayout(null);
+      setPayoutIntent(null);
       setEditingManual(null);
       setSheetNonce((n) => n + 1);
       setSheet(newParam as SheetKind);
@@ -181,6 +185,7 @@ export default function AccountDetailPage() {
     setSheet(null);
     setEditingCost(null);
     setEditingPayout(null);
+    setPayoutIntent(null);
     setEditingManual(null);
   };
 
@@ -194,10 +199,17 @@ export default function AccountDetailPage() {
   };
   const openPayout = () => {
     setEditingPayout(null);
+    setPayoutIntent(null);
     openSheet('payout');
   };
   const openPayoutEdit = (payout: PayoutEntry) => {
     setEditingPayout(payout);
+    setPayoutIntent(null);
+    openSheet('payout');
+  };
+  const openPayoutMarkPaid = (payout: PayoutEntry) => {
+    setEditingPayout(payout);
+    setPayoutIntent('mark-paid');
     openSheet('payout');
   };
   const openManual = () => {
@@ -394,11 +406,11 @@ export default function AccountDetailPage() {
                       onClick={openSplit}
                       aria-label={`调整分成比例，当前 ${formatSplitRate(account.currentSplitBps)}（${SPLIT_SOURCE_LABELS[account.currentSplitSource]}）`}
                       title="点击调整分成比例"
-                      className="cursor-pointer rounded-md transition-terminal hover:opacity-90 active:translate-y-[0.5px]"
+                      className="cursor-pointer rounded-md transition-terminal hover:brightness-110 active:translate-y-[0.5px]"
                     >
                       <Badge tone="accent" mono className="gap-1">
                         分成 {formatSplitRate(account.currentSplitBps)}
-                        <span className="font-sans font-normal text-accent/80">
+                        <span className="font-sans font-normal text-accent">
                           · {SPLIT_SOURCE_LABELS[account.currentSplitSource]}
                         </span>
                       </Badge>
@@ -451,8 +463,8 @@ export default function AccountDetailPage() {
             )}
           </div>
 
-          {/* Actions */}
-          <div className="flex flex-wrap items-center gap-2 lg:max-w-[440px] lg:justify-end">
+          {/* Actions: three primary daily actions + overflow 更多 menu */}
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
             <Button
               variant="secondary"
               size="sm"
@@ -477,38 +489,36 @@ export default function AccountDetailPage() {
             >
               记收益
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />}
-              onClick={openSplit}
-            >
-              调整分成
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-              onClick={openDuplicate}
-            >
-              复制账号
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
-              onClick={openEdit}
-            >
-              编辑资料
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-              onClick={() => setDeleteOpen(true)}
-            >
-              删除账号
-            </Button>
+            <MoreActionsMenu
+              menuLabel="更多账号操作"
+              items={[
+                {
+                  id: 'duplicate',
+                  label: '复制账号',
+                  icon: <Copy className="h-3.5 w-3.5" aria-hidden="true" />,
+                  onSelect: openDuplicate,
+                },
+                {
+                  id: 'split',
+                  label: '调整分成',
+                  icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />,
+                  onSelect: openSplit,
+                },
+                {
+                  id: 'edit',
+                  label: '编辑资料',
+                  icon: <Pencil className="h-3.5 w-3.5" aria-hidden="true" />,
+                  onSelect: openEdit,
+                },
+                {
+                  id: 'delete',
+                  label: '删除账号',
+                  tone: 'danger',
+                  icon: <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />,
+                  onSelect: () => setDeleteOpen(true),
+                },
+              ]}
+            />
           </div>
         </div>
       </header>
@@ -537,7 +547,6 @@ export default function AccountDetailPage() {
           {tab === 'pnl' && (
             <PnlTab
               detail={detail}
-              onAddManual={openManual}
               onEditManual={openManualEdit}
               onDeleteManual={handleDeleteManual}
             />
@@ -545,12 +554,11 @@ export default function AccountDetailPage() {
           {tab === 'cash' && (
             <CostsPayoutsTab
               detail={detail}
-              onAddCost={openCost}
               onEditCost={openCostEdit}
               onDeleteCost={handleDeleteCost}
-              onAddPayout={openPayout}
               onEditPayout={openPayoutEdit}
               onDeletePayout={handleDeletePayout}
+              onMarkPayoutPaid={openPayoutMarkPaid}
             />
           )}
           {tab === 'trades' && <TradesTab detail={detail} onImport={() => navigate('/import')} />}
@@ -576,6 +584,7 @@ export default function AccountDetailPage() {
         onClose={closeSheet}
         detail={detail}
         payout={editingPayout}
+        intent={payoutIntent}
       />
       <ManualPnlSheet
         key={`pnl-${sheetNonce}`}

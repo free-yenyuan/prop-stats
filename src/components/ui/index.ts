@@ -4,7 +4,8 @@
  * Tailwind v4 theme classes (defined in `src/index.css`):
  * - Surfaces: `bg-canvas`, `bg-sidebar`, `bg-surface-1`, `bg-surface-2`, `bg-surface-3`, `bg-surface-4`
  * - Borders:  `border-line-subtle`, `border-line`, `border-line-strong`, `border-line-accent`
- * - Ink:      `text-ink` (`text-ink-1`), `text-ink-2`, `text-ink-3` (`text-ink-muted`), `text-ink-4`
+ * - Ink:      `text-ink` (`text-ink-1`), `text-ink-2`, `text-ink-3` (`text-ink-muted`, #909CAC, 6.22:1 on surface-2);
+ *             `text-ink-4` is decorative/disabled icons only (never readable text)
  * - Semantic: `text-accent` / `bg-accent` / `bg-accent-soft` / `border-accent-line` (#E6B45C)
  *             `text-profit` / `bg-profit` / `bg-profit-soft` / `border-profit-line` (#43D19A)
  *             `text-loss`   / `bg-loss`   / `bg-loss-soft`   / `border-loss-line`   (#FF6B6B)

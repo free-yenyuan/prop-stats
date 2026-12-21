@@ -3,11 +3,11 @@
  * Summary: Blocking reasons panel + primary commit bar with inline commit error and retry.
  * Last modified: 2026-12-21
  */
-import { AlertCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, ShieldCheck } from 'lucide-react';
 import { Button, InlineError, Spinner } from '@/components/ui';
 import { cn, formatMoney } from '@/lib/format';
 import type { ImportPreviewResponse } from '@/lib/types';
-import { signedToneClass } from './importTypes';
+import { isNoNewRowsOnly, signedToneClass } from './importTypes';
 
 export interface CommitBarProps {
   preview: ImportPreviewResponse;
@@ -30,6 +30,7 @@ export function CommitBar({
 }: CommitBarProps) {
   const reasons = preview.blockingReasons;
   const t = preview.totals;
+  const noNewRowsOnly = !preview.canCommit && isNoNewRowsOnly(reasons);
 
   return (
     <div
@@ -37,7 +38,17 @@ export function CommitBar({
       aria-label="提交导入"
       className="overflow-hidden rounded-lg border border-line-strong bg-surface-2/55"
     >
-      {reasons.length > 0 ? (
+      {noNewRowsOnly ? (
+        <div className="flex items-start gap-2.5 px-4 py-3.5">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />
+          <div className="min-w-0 text-[13px] leading-relaxed">
+            <div className="font-medium text-ink">文件内容均已入账，不会重复记账</div>
+            <p className="mt-0.5 text-xs text-ink-2">
+              本次没有可写入的新记录（重复或已跳过的行不会再次记账）。如需重新导入，请先撤销对应的导入记录，或调整文件的账号归属后再试。
+            </p>
+          </div>
+        </div>
+      ) : reasons.length > 0 ? (
         <div className="px-4 py-3.5">
           <div className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-ink">
             <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
@@ -94,6 +105,8 @@ export function CommitBar({
               </span>
               。
             </>
+          ) : noNewRowsOnly ? (
+            '文件内容均已入账，不会重复记账；确认导入保持禁用。'
           ) : (
             '提交会写入账本并生成一组可整组撤销的导入记录；请先解决上方问题。'
           )}

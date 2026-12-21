@@ -146,3 +146,13 @@ export function shortGroupId(groupId: string): string {
   if (groupId.length <= 12) return groupId;
   return `${groupId.slice(0, 6)}…${groupId.slice(-4)}`;
 }
+
+/** Backend + mock prefix their "no new rows" blocking reason with this phrase. */
+export function isNoNewRowsReason(reason: string): boolean {
+  return reason.includes('没有可导入的新记录');
+}
+
+/** True when the only thing blocking commit is that every row is duplicate / skipped. */
+export function isNoNewRowsOnly(reasons: readonly string[]): boolean {
+  return reasons.length > 0 && reasons.every(isNoNewRowsReason);
+}

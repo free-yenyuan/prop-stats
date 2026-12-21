@@ -119,7 +119,7 @@ export function DashboardSkeleton({ includeFilter = false }: DashboardSkeletonPr
             </div>
           </div>
           <Skeleton className="mt-2 h-3 w-72 max-w-full" />
-          <Skeleton className="mt-5 h-[232px] w-full rounded-md sm:h-[282px]" />
+          <Skeleton className="mt-5 h-[212px] w-full rounded-md sm:h-[250px]" />
         </div>
 
         {/* Daily P&L */}
@@ -163,66 +163,31 @@ export function DashboardSkeleton({ includeFilter = false }: DashboardSkeletonPr
           </div>
         </div>
 
-        {/* Accounts watchlist + firms */}
-        <div className="grid gap-4 xl:grid-cols-12">
-          <div className="rounded-lg border border-line bg-surface-1 p-5 xl:col-span-8">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="mt-2 h-3 w-64 max-w-full" />
-              </div>
-              <Skeleton className="h-8 w-24 rounded-md" />
+        {/* Accounts watchlist (full row; firms panel appears only with 2+ firms) */}
+        <div className="rounded-lg border border-line bg-surface-1 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="mt-2 h-3 w-64 max-w-full" />
             </div>
-            <div className="mt-4 overflow-hidden rounded-lg border border-line">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="flex items-center justify-between gap-4 border-b border-line-subtle px-4 py-3.5 last:border-0"
-                >
-                  <div className="min-w-0 flex-1">
-                    <Skeleton className="h-3.5 w-28 max-w-full" />
-                    <Skeleton className="mt-2 h-2.5 w-36 max-w-full" />
-                  </div>
-                  <Skeleton className="h-5 w-14 rounded-md" />
-                  <Skeleton className="h-3 w-10" />
-                  <Skeleton className="h-3 w-32" />
-                  <Skeleton className="h-3 w-16" />
-                </div>
-              ))}
-            </div>
+            <Skeleton className="h-8 w-24 rounded-md" />
           </div>
-
-          <div className="rounded-lg border border-line bg-surface-1 p-5 xl:col-span-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="mt-2 h-3 w-48 max-w-full" />
-              </div>
-              <Skeleton className="h-8 w-20 rounded-md" />
-            </div>
-            <div className="mt-4 space-y-3">
-              {Array.from({ length: 2 }).map((_, index) => (
-                <div key={index} className="rounded-lg border border-line bg-surface-2/35 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <Skeleton className="h-3.5 w-32 max-w-full" />
-                      <Skeleton className="mt-2 h-2.5 w-24" />
-                    </div>
-                    <div className="text-right">
-                      <Skeleton className="ml-auto h-2.5 w-20" />
-                      <Skeleton className="mt-2 h-4 w-24" />
-                    </div>
-                  </div>
-                  <Skeleton className="mt-4 h-1.5 w-full rounded-full" />
-                  <div className="mt-4 grid grid-cols-2 gap-3">
-                    <Skeleton className="h-3 w-full" />
-                    <Skeleton className="h-3 w-full" />
-                    <Skeleton className="h-3 w-full" />
-                    <Skeleton className="h-3 w-full" />
-                  </div>
+          <div className="mt-4 overflow-hidden rounded-lg border border-line">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div
+                key={index}
+                className="flex items-center justify-between gap-4 border-b border-line-subtle px-4 py-3.5 last:border-0"
+              >
+                <div className="min-w-0 flex-1">
+                  <Skeleton className="h-3.5 w-28 max-w-full" />
+                  <Skeleton className="mt-2 h-2.5 w-36 max-w-full" />
                 </div>
-              ))}
-            </div>
+                <Skeleton className="h-5 w-14 rounded-md" />
+                <Skeleton className="h-3 w-10" />
+                <Skeleton className="h-3 w-32" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+            ))}
           </div>
         </div>
 

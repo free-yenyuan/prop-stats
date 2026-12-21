@@ -80,7 +80,7 @@ const CONTROL_SIZE_CLASSES: Record<ControlSize, string> = {
 };
 
 const BASE_CONTROL_SHELL =
-  'w-full rounded-md border bg-surface-2 text-ink placeholder:text-ink-3/75 transition-terminal ' +
+  'w-full rounded-md border bg-surface-2 text-ink placeholder:text-ink-3 transition-terminal ' +
   'hover:border-line-strong focus-within:border-accent focus-within:ring-1 focus-within:ring-accent/35';
 
 interface FieldChromeProps {
@@ -182,7 +182,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         aria-invalid={Boolean(error) || undefined}
         onChange={handleChange}
         className={cn(
-          'h-full min-w-0 flex-1 bg-transparent px-3 text-ink outline-none placeholder:text-ink-3/70 focus-visible:outline-none disabled:cursor-not-allowed',
+          'h-full min-w-0 flex-1 bg-transparent px-3 text-ink outline-none placeholder:text-ink-3 focus-visible:outline-none disabled:cursor-not-allowed',
           Boolean(prefix) && 'pl-2',
           Boolean(suffix) && 'pr-2',
           mono && 'font-mono tabular-nums',
@@ -360,7 +360,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
         onFocus={() => setFocused(true)}
         onBlur={handleBlur}
         onChange={handleInputChange}
-        className="h-full min-w-0 flex-1 bg-transparent px-2 font-mono text-ink tabular-nums outline-none placeholder:text-ink-3/65 focus-visible:outline-none disabled:cursor-not-allowed"
+        className="h-full min-w-0 flex-1 bg-transparent px-2 font-mono text-ink tabular-nums outline-none placeholder:text-ink-3 focus-visible:outline-none disabled:cursor-not-allowed"
       />
       <span className="inline-flex shrink-0 items-center pr-3 font-mono text-[11px] text-ink-3 select-none">
         USD
@@ -516,7 +516,7 @@ export const PercentInput = forwardRef<HTMLInputElement, PercentInputProps>(func
           onFocus={() => setFocused(true)}
           onBlur={handleBlur}
           onChange={handleInputChange}
-          className="h-full min-w-0 flex-1 bg-transparent px-3 font-mono text-ink tabular-nums outline-none placeholder:text-ink-3/65 focus-visible:outline-none disabled:cursor-not-allowed"
+          className="h-full min-w-0 flex-1 bg-transparent px-3 font-mono text-ink tabular-nums outline-none placeholder:text-ink-3 focus-visible:outline-none disabled:cursor-not-allowed"
         />
         <span className="inline-flex shrink-0 items-center pr-3 font-mono text-xs text-ink-3 select-none">
           %
@@ -765,7 +765,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
       aria-invalid={Boolean(error) || undefined}
       onChange={handleChange}
       className={cn(
-        'w-full resize-y rounded-md border bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-ink placeholder:text-ink-3/70 transition-terminal outline-none',
+        'w-full resize-y rounded-md border bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-ink placeholder:text-ink-3 transition-terminal outline-none',
         'hover:border-line-strong focus:border-accent focus:ring-1 focus:ring-accent/35 focus-visible:outline-none',
         error ? 'border-loss focus:border-loss focus:ring-loss/35' : 'border-line',
         mono && 'font-mono tabular-nums',

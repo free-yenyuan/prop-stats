@@ -115,9 +115,12 @@ test.describe('复制账号 (mock)', () => {
     await main.getByRole('button', { name: '复制账号 Apex 50K' }).click();
     const dlg = dialog(page, '复制账号');
     await expect(dlg).toBeVisible();
-    await expect(dlg).toContainText('仅复制「Apex 50K」的账号配置');
-    await expect(dlg).toContainText('不会复制 Tradovate ID、盈亏、成本、出金、手工收益、导入记录或状态历史');
-    await expect(dlg).toContainText('新账号默认状态为 Eval、开户日期为今天');
+    // Phase 4: the duplicate sheet copy is compressed into the sheet description (no separate callout).
+    await expect(dlg).toContainText('仅复制「Apex 50K」的账号配置（机构、类型、规模、备注、分成规则）');
+    await expect(dlg).toContainText('不复制盈亏、成本、出金、交易、导入记录与状态历史');
+    const dlgText = await dlg.innerText();
+    expect((dlgText.match(/仅复制「Apex 50K」/g) ?? []).length, 'no duplicated copy callout').toBe(1);
+    await expect(dlg).not.toContainText('不会复制 Tradovate ID');
 
     // Prefilled configuration.
     await expect(dlg.getByLabel('账号名称')).toHaveValue('Apex 50K 副本');
@@ -127,9 +130,9 @@ test.describe('复制账号 (mock)', () => {
     await expect(dlg.getByLabel('账号规模')).toHaveValue('50000.00');
     await expect(dlg.getByLabel('初始状态')).toHaveValue('eval');
     await expect(dlg.getByLabel('开户日期')).toHaveValue(today);
-    // Inherited split -> custom split input left blank, hint shows inherited 90%.
+    // Inherited split -> custom split input left blank, single-line hint shows inherited 90%.
     await expect(dlg.getByLabel('自定义分成比例（可选）')).toHaveValue('');
-    await expect(dlg).toContainText('留空 = 继承账号类型「Funded 50K」：90%');
+    await expect(dlg).toContainText('留空继承账号类型「Funded 50K」：90%（账号类型）。');
     await expect(dlg).toContainText('账号类型「Funded 50K」');
     // No initial cost is prefilled.
     await expect(dlg.getByLabel('成本金额')).toHaveValue('');
@@ -153,10 +156,10 @@ test.describe('复制账号 (mock)', () => {
     expect(headerText).toContain(today.replace(/-/g, '.'));
     expect(headerText).not.toContain('PAAPEX2514430000043');
 
-    // KPI strip: all zero, 0 trading days, no balance.
+    // KPI strip (Phase 4 condensed layout): all zero, 0 trading days, no balance.
     const kpi = main.locator('section[aria-label="账号关键指标"]');
     await expect(kpi).toContainText(/已落袋净收益\s*\$0\.00/);
-    await expect(kpi).toContainText(/到账出金\s*\$0\.00/);
+    await expect(kpi).toContainText(/到账出金（含在途）\s*\$0\.00/);
     await expect(kpi).toContainText(/总成本\s*\$0\.00/);
     await expect(kpi).toContainText(/0\s*个交易日（盈利 0 \/ 亏损 0）/);
     await expect(kpi).toContainText(/Tradovate 余额\s*—/);
@@ -289,13 +292,17 @@ test.describe('复制账号 (mock)', () => {
     await expect(main.getByRole('button', { name: '调整分成比例，当前 72.5%（单账号自定义）' })).toBeVisible();
     await dismissToasts(page);
 
-    // Detail header 复制账号 button opens the duplicate sheet.
-    const copyBtn = main.getByRole('button', { name: '复制账号' }).first();
-    await copyBtn.click();
+    // Phase 4: the detail copy action lives in the header 更多 menu.
+    const moreTrigger = main.getByRole('button', { name: '更多', exact: true }).first();
+    await expect(main.getByRole('button', { name: '复制账号' })).toHaveCount(0);
+    await moreTrigger.click();
+    const moreMenu = page.getByRole('menu', { name: '更多账号操作' });
+    await expect(moreMenu).toBeVisible();
+    await moreMenu.getByRole('menuitem', { name: '复制账号' }).click();
     let dlg = dialog(page, '复制账号');
     await expect(dlg).toBeVisible();
-    await expect(dlg).toContainText('已从「Custom Src」复制账号配置');
-    await expect(dlg).toContainText('仅复制「Custom Src」的账号配置');
+    await expect(dlg).toContainText('仅复制「Custom Src」的账号配置（机构、类型、规模、备注、分成规则）');
+    await expect(dlg).toContainText('不复制盈亏、成本、出金、交易、导入记录与状态历史');
     await expect(dlg.getByLabel('账号名称')).toHaveValue('Custom Src 副本');
     await expect(dlg.getByLabel('账号类型 / 计划（可选）').locator('option:checked')).toContainText('Funded 50K');
     await expect(dlg.getByLabel('账号规模')).toHaveValue('75000.00');
@@ -304,17 +311,19 @@ test.describe('复制账号 (mock)', () => {
     await expect(dlg.getByLabel('备注（可选）')).toHaveValue('保留备注');
     // Custom split carried over from the account_override source.
     await expect(dlg.getByLabel('自定义分成比例（可选）')).toHaveValue('72.5');
-    await expect(dlg).toContainText('将使用自定义 72.5%（单账号自定义）');
+    await expect(dlg).toContainText('使用自定义 72.5%（单账号自定义），不继承默认。');
     await expect(dlg.getByLabel('成本金额')).toHaveValue('');
 
-    // Escape cancels and restores focus to the 复制账号 trigger (F-03 for the duplicate sheet).
+    // Escape cancels and restores focus to the 更多 trigger (MoreActionsMenu refocuses it before
+    // opening the sheet, so closing the sheet returns focus there too — F-03 for the copy sheet).
     await page.keyboard.press('Escape');
     await expect(dlg).toHaveCount(0);
-    await expect(copyBtn).toBeFocused();
+    await expect(moreTrigger).toBeFocused();
     await expect(page.getByRole('heading', { name: 'Custom Src', level: 1 })).toBeVisible();
 
-    // Reopen and create the copy.
-    await copyBtn.click();
+    // Reopen via 更多 → 复制账号 and create the copy.
+    await moreTrigger.click();
+    await page.getByRole('menu', { name: '更多账号操作' }).getByRole('menuitem', { name: '复制账号' }).click();
     dlg = dialog(page, '复制账号');
     await expect(dlg).toBeVisible();
     await dismissToasts(page);

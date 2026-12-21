@@ -168,16 +168,6 @@ export function PreviewFileCard({
           </div>
         </div>
 
-        {/* Already imported banner */}
-        {file.alreadyImported && (
-          <div className="flex items-start gap-2 rounded-md border border-warning-line bg-warning-soft/50 px-3 py-2 text-xs leading-relaxed text-ink-2">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
-            <span>
-              该文件与已提交的导入内容完全一致（哈希相同），本次不会新增任何记录。若要重新导入，请先撤销原导入或换用其他账号。
-            </span>
-          </div>
-        )}
-
         {/* Errors */}
         {file.errors.length > 0 && (
           <div className="rounded-md border border-loss-line bg-loss-soft/45 px-3 py-2.5">
@@ -270,10 +260,7 @@ export function PreviewFileCard({
                   <span className="font-medium text-ink">该文件没有新增行{zeroDetail}</span>
                   ，未参与本次核对与写入。
                   {file.alreadyImported && (
-                    <span className="text-ink-3">
-                      {' '}
-                      原文件内容与已导入批次相同，不会重复记账；如需重新导入，请先撤销原导入。
-                    </span>
+                    <span className="text-ink-2"> 原文件已导入过，如需重新导入，请先撤销原导入。</span>
                   )}
                 </p>
                 {isCash && (s.startingBalanceCents !== null || s.endingBalanceCents !== null) && (

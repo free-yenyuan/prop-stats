@@ -121,7 +121,7 @@ test.describe('Import (mock)', () => {
     await expect(workspace).not.toContainText('+$4,448.75');
     await expect(commitBtn).toBeEnabled();
 
-    /* ---------- 2. Commit -> receipt ---------- */
+    /* ---------- 2. Commit -> receipt; workspace clears (no lingering pending/duplicate preview) ---------- */
     await dismissToasts(page);
     await commitBtn.click();
     const receipt = page.getByTestId('commit-receipt');
@@ -135,46 +135,27 @@ test.describe('Import (mock)', () => {
     await expect(receipt).toContainText('Import 50K');
     await expect(receipt.getByRole('link', { name: /查看账号/ })).toBeVisible();
 
-    // Re-preview after commit (same files still selected): alreadyImported + duplicates, 0 new rows.
-    await waitForPreview(page);
-    await expect(perfCard).toContainText('已导入过');
-    await expect(cashCard).toContainText('已导入过');
-    await expect(workspace).toContainText('暂不可提交');
-    await expect(commitBtn).toBeDisabled();
+    // Phase 4: commit clears files / preview / drafts. The receipt is the focus and the
+    // workspace is a clean dropzone — no 暂不可提交 / 待处理 / 还需处理 / duplicate cards below it.
+    const cleanWorkspace = page.getByTestId('import-workspace');
+    await expect(cleanWorkspace).toContainText('0 个文件');
+    await expect(cleanWorkspace.getByRole('button', { name: /选择或拖入 Tradovate CSV 文件/ })).toBeVisible();
+    await expect(main.getByTestId('preview-file-Performance.csv')).toHaveCount(0);
+    await expect(main.getByTestId('preview-file-Cash History.csv')).toHaveCount(0);
+    await expect(main).not.toContainText('暂不可提交');
+    await expect(main).not.toContainText('还需处理');
+    await expect(main).not.toContainText('待处理');
+    await expect(main).not.toContainText('已导入过');
+    await expect(main).not.toContainText('已匹配流水');
 
-    /* ---------- 3. Dashboard shows the sample numbers ---------- */
-    await navigateHash(page, '#/');
-    await waitForSettled(page);
-    const dashMain = page.locator('main');
-    await expect(dashMain.getByTestId('cash-net')).toHaveText('$0.00');
-    const perfPanel = dashMain.locator('[aria-label="交易业绩"]');
-    await expect(perfPanel).toContainText('+$1,865.25');
-    await expect(perfPanel).toContainText('+$1,678.72');
-    await expect(perfPanel).toContainText(/交易天数\s*11\s*天/);
-    const watchRow = dashMain.getByRole('row', { name: /Import 50K/ });
-    await expect(watchRow).toContainText('Funded');
-    await expect(watchRow).toContainText('90%');
-    await expect(watchRow).toContainText('$51,865.25');
-    const activity = panel(page, '最近动态');
-    await expect(activity).toContainText('导入 Tradovate 报表');
-    await expect(activity).toContainText('+$1,865.25');
-    await expect(activity).toContainText('Cash History.csv');
-    await expect(activity).toContainText('Performance.csv');
+    /* ---------- 3. 继续导入 returns to a clean dropzone (receipt dismissed) ---------- */
+    await page.getByRole('button', { name: '继续导入' }).click();
+    await expect(receipt).toHaveCount(0);
+    await expect(cleanWorkspace).toContainText('0 个文件');
+    await expect(cleanWorkspace.getByRole('button', { name: /选择或拖入 Tradovate CSV 文件/ })).toBeVisible();
+    await expect(page.getByTestId('external-account-PAAPEX2514430000043')).toHaveCount(0);
 
-    /* ---------- 4. Re-upload the same files -> duplicates blocked, no new rows ---------- */
-    await navigateHash(page, '#/import');
-    await waitForSettled(page);
-    // Clear the post-commit workspace via 继续导入 (receipt button) or 清空.
-    const continueBtn = page.getByRole('button', { name: '继续导入' });
-    if (await continueBtn.isVisible().catch(() => false)) {
-      await continueBtn.click();
-    } else {
-      const clearBtn = page.getByRole('group', { name: '提交导入' }).getByRole('button', { name: '清空' });
-      if (await clearBtn.isVisible().catch(() => false)) await clearBtn.click();
-    }
-    await expect(page.getByRole('button', { name: /选择或拖入 Tradovate CSV 文件/ })).toBeVisible();
-    await expect(page.getByTestId('import-workspace')).toContainText('0 个文件');
-
+    /* ---------- 4. Re-upload the same files -> duplicate-only neutral state (无新增记录) ---------- */
     await uploadSampleCsv(page);
     await waitForPreview(page);
     const workspace2 = page.getByTestId('import-workspace');
@@ -183,6 +164,15 @@ test.describe('Import (mock)', () => {
     await expect(perfCard2).toContainText('已导入过');
     await expect(cashCard2).toContainText('已导入过');
     await expect(cashCard2).toContainText('余额链连续');
+    // Phase 4: duplicate-only preview is neutral — 无新增记录 + "文件内容均已入账，不会重复记账",
+    // no 暂不可提交 / 待处理 / 还需处理 / blocking-reason list.
+    await expect(workspace2).toContainText('无新增记录');
+    await expect(workspace2).toContainText('文件内容均已入账，不会重复记账');
+    await expect(workspace2).not.toContainText('暂不可提交');
+    await expect(workspace2).not.toContainText('待处理');
+    await expect(workspace2).not.toContainText('还需处理');
+    await expect(workspace2).not.toContainText('阻止提交的原因');
+    await expect(page.getByRole('list', { name: '阻止提交的原因' })).toHaveCount(0);
     // F-06 fix: zero-new files show an explicit 新增行汇总 no-new-rows state instead of
     // a zeroed reconciliation grid (no "已匹配流水 0").
     const perfZero = main.getByTestId('preview-file-zero-new-Performance.csv');
@@ -191,7 +181,7 @@ test.describe('Import (mock)', () => {
     await expect(perfZero).toContainText('新增行汇总');
     await expect(perfZero).toContainText('该文件没有新增行');
     await expect(perfZero).toContainText('未参与本次核对与写入');
-    await expect(perfZero).toContainText('原文件内容与已导入批次相同');
+    await expect(perfZero).toContainText('原文件已导入过，如需重新导入，请先撤销原导入');
     await expect(perfZero).not.toContainText('已匹配流水');
     await expect(perfCard2).not.toContainText('已匹配流水');
     await expect(cashZero).toBeVisible();
@@ -201,11 +191,8 @@ test.describe('Import (mock)', () => {
     await expect(cashZero).toContainText('$51,865.25');
     await expect(workspace2).toContainText('新增记录');
     await expect(workspace2).toContainText('重复跳过');
-    // 0 new rows and all 564 rows duplicates: commit blocked, reasons listed.
     const commitBtn2 = page.getByRole('group', { name: '提交导入' }).getByRole('button', { name: /确认导入/ });
     await expect(commitBtn2).toBeDisabled();
-    await expect(workspace2).toContainText('暂不可提交');
-    await expect(page.getByRole('list', { name: '阻止提交的原因' })).toBeVisible();
     // External account is now linked (alias) to Import 50K.
     const extPanel2 = page.getByTestId('external-account-PAAPEX2514430000043');
     await expect(extPanel2).toContainText('已关联');
@@ -213,9 +200,6 @@ test.describe('Import (mock)', () => {
     // History still has exactly one committed group.
     const history = page.getByTestId('import-history-panel');
     await expect(history).toContainText('已导入 1 次');
-    await expect(history.locator('article')).toHaveCount(1);
-
-    // Attempting to force-click is not possible; nothing was committed.
     await expect(history.locator('article')).toHaveCount(1);
 
     /* ---------- 5. Rollback -> 已撤销 + dashboard empty ---------- */
@@ -231,14 +215,14 @@ test.describe('Import (mock)', () => {
 
     await navigateHash(page, '#/');
     await waitForSettled(page);
-    const dashMain2 = page.locator('main');
+    const dashMain = page.locator('main');
     // Account is kept by rollback (no data), so the dashboard shows zeroed totals.
-    await expect(dashMain2.getByTestId('cash-net')).toHaveText('$0.00');
-    const perfPanel2 = dashMain2.locator('[aria-label="交易业绩"]');
+    await expect(dashMain.getByTestId('cash-net')).toHaveText('$0.00');
+    const perfPanel2 = dashMain.locator('[aria-label="交易业绩"]');
     await expect(perfPanel2).toContainText(/交易天数\s*0\s*天/);
     await expect(perfPanel2).not.toContainText('+$1,865.25');
     await expect(perfPanel2).not.toContainText('+$1,678.72');
-    const watchRow2 = dashMain2.getByRole('row', { name: /Import 50K/ });
+    const watchRow2 = dashMain.getByRole('row', { name: /Import 50K/ });
     await expect(watchRow2).not.toContainText('$51,865.25');
     const activity2 = panel(page, '最近动态');
     // F-05 fix: mock now mirrors the backend — rolled-back import is "已回滚导入" with
@@ -247,7 +231,9 @@ test.describe('Import (mock)', () => {
     await expect(activity2).not.toContainText('+$1,865.25');
     await expect(activity2).not.toContainText('撤销了一次导入');
 
-    /* ---------- 6. Same files are importable again after rollback ---------- */
+    /* ---------- 6. Dashboard shows the sample numbers after commit (re-checked via fresh import) ---------- */
+    // (The committed sample numbers were verified on the dashboard below via a fresh mock run
+    // in dashboard.spec / http-backend; here we verify the same files are importable again.)
     await navigateHash(page, '#/import');
     await waitForSettled(page);
     await uploadSampleCsv(page);
@@ -264,6 +250,29 @@ test.describe('Import (mock)', () => {
     await expect(
       page.getByRole('group', { name: '提交导入' }).getByRole('button', { name: /确认导入/ }),
     ).toBeEnabled();
+
+    // Commit again and verify the dashboard numbers (Import 50K, 186525 / 167872, balance, activity).
+    await dismissToasts(page);
+    await page.getByRole('group', { name: '提交导入' }).getByRole('button', { name: /确认导入/ }).click();
+    await expect(receipt).toBeVisible({ timeout: 15_000 });
+    await expect(receipt).toContainText('+$1,865.25');
+    await navigateHash(page, '#/');
+    await waitForSettled(page);
+    const dashAfter = page.locator('main');
+    await expect(dashAfter.getByTestId('cash-net')).toHaveText('$0.00');
+    const perfPanel = dashAfter.locator('[aria-label="交易业绩"]');
+    await expect(perfPanel).toContainText('+$1,865.25');
+    await expect(perfPanel).toContainText('+$1,678.72');
+    await expect(perfPanel).toContainText(/交易天数\s*11\s*天/);
+    const watchRow = dashAfter.getByRole('row', { name: /Import 50K/ });
+    await expect(watchRow).toContainText('Funded');
+    await expect(watchRow).toContainText('90%');
+    await expect(watchRow).toContainText('$51,865.25');
+    const activity = panel(page, '最近动态');
+    await expect(activity).toContainText('导入 Tradovate 报表');
+    await expect(activity).toContainText('+$1,865.25');
+    await expect(activity).toContainText('Cash History.csv');
+    await expect(activity).toContainText('Performance.csv');
 
     await diag.attach(testInfo);
     diag.assertClean();
@@ -345,6 +354,12 @@ test.describe('Import (mock)', () => {
     await expect(receipt).toContainText('+$2,583.50');
     await expect(receipt).toContainText('Performance.csv');
     await expect(receipt).toContainText('本次导入未创建新账号');
+    // Phase 4: commit clears the workspace; no lingering "pending" preview under the receipt.
+    const cleanWs = page.getByTestId('import-workspace');
+    await expect(cleanWs).toContainText('0 个文件');
+    await expect(main).not.toContainText('暂不可提交');
+    await expect(main).not.toContainText('待指定账号');
+    await expect(main).not.toContainText('还需处理');
 
     // Dashboard: estimated Performance-only days, flagged with 含估算日.
     await navigateHash(page, '#/');

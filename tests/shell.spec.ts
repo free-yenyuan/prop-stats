@@ -11,6 +11,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   attachDiagnostics,
+  clickMoreAction,
   dialog,
   navigateHash,
   openApp,
@@ -74,11 +75,21 @@ test.describe('Shell & keyboard (mock)', () => {
     await expect(palette).toHaveCount(0);
     await expect(trigger).toBeFocused();
 
-    // Open with Ctrl+K: search 设置 -> Enter navigates to #/settings.
+    // Open with Ctrl+K: the palette has no route fragments, a single Esc hint and no terminal footer.
     await page.keyboard.press('Control+k');
     palette = page.getByRole('dialog', { name: '命令面板' });
     await expect(palette).toBeVisible();
     await expect(input).toBeFocused();
+    const paletteText = (await palette.innerText()).replace(/\s+/g, ' ');
+    expect(paletteText).not.toMatch(/#\/|\$ USD|#\/accounts|#\/cash/);
+    expect(paletteText).not.toContain('PROPSTATS TERMINAL');
+    const escHints = paletteText.match(/Esc/g) ?? [];
+    expect(escHints.length, 'exactly one Esc hint (no header ESC chip + footer duplicate)').toBe(1);
+    expect(paletteText).toContain('Esc 关闭');
+    expect(paletteText).toContain('↑↓ 选择');
+    expect(paletteText).toContain('↵ 执行');
+
+    // search 设置 -> Enter navigates to #/settings.
     await input.fill('设置');
     const options = palette.getByRole('listbox', { name: '命令列表' }).getByRole('option');
     await expect(options.first()).toContainText('设置');
@@ -266,15 +277,15 @@ test.describe('Shell & keyboard (mock)', () => {
     await expect(costDlg).toHaveCount(0);
     await expect(costTrigger).toBeFocused();
 
-    // Close-button path on the 调整分成 sheet.
-    const splitTrigger = page.locator('main').getByRole('button', { name: '调整分成' }).first();
-    await splitTrigger.click();
+    // Close-button path on the 调整分成 sheet (opened from the header 更多 menu).
+    const moreTrigger = page.locator('main').getByRole('button', { name: '更多', exact: true }).first();
+    await clickMoreAction(page, '调整分成');
     const splitDlg = dialog(page, '调整分成比例');
     await expect(splitDlg).toBeVisible();
     await page.waitForTimeout(120);
     await splitDlg.getByRole('button', { name: '关闭面板' }).click();
     await expect(splitDlg).toHaveCount(0);
-    await expect(splitTrigger).toBeFocused();
+    await expect(moreTrigger).toBeFocused();
 
     // 记收益 sheet via Escape.
     const pnlTrigger = page.locator('main').getByRole('button', { name: '记收益' }).first();
@@ -298,9 +309,10 @@ test.describe('Shell & keyboard (mock)', () => {
     await seedViaUi(page);
     await openApexDetail(page);
 
-    // Destructive ConfirmDialog: Escape cancels (nothing deleted) and returns focus.
-    const deleteTrigger = page.locator('main').getByRole('button', { name: '删除账号' }).first();
-    await deleteTrigger.click();
+    // Destructive ConfirmDialog (header 更多 → 删除账号): Escape cancels (nothing deleted)
+    // and restores focus to the 更多 trigger (MoreActionsMenu refocuses its trigger first).
+    const moreTrigger = page.locator('main').getByRole('button', { name: '更多', exact: true }).first();
+    await clickMoreAction(page, '删除账号');
     const confirm = dialog(page, '删除账号');
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText('永久删除账号');
@@ -310,7 +322,7 @@ test.describe('Shell & keyboard (mock)', () => {
       .toBe(true);
     await page.keyboard.press('Escape');
     await expect(confirm).toHaveCount(0);
-    await expect(deleteTrigger).toBeFocused();
+    await expect(moreTrigger).toBeFocused();
     await expect(page.getByRole('heading', { name: 'Apex 50K', level: 1 })).toBeVisible();
 
     await diag.attach(testInfo);

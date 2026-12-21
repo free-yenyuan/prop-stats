@@ -154,7 +154,9 @@ test.describe('Settings + Cash (mock)', () => {
     });
 
     const metric = (name: string) => main.locator(`[data-metric="${name}"]`);
-    await expect(metric('costs')).toContainText('−$550.00');
+    // Phase 4 (Oil UI): summary costs/paid-out/pending are positive neutral; only 已落袋净收益 is signed/colored.
+    await expect(metric('costs')).toContainText(/已支付成本\s*\$550\.00/);
+    await expect(metric('costs')).not.toContainText('−');
     await expect(metric('costs')).toContainText('共 3 笔');
     await expect(metric('cash-net')).toContainText('−$550.00');
 
@@ -165,7 +167,7 @@ test.describe('Settings + Cash (mock)', () => {
     await expect.poll(() => page.evaluate(() => window.location.search)).toBe('');
     await selectByText(dlg.getByLabel('出金账号'), 'Sync Inherit');
     await dlg.getByLabel('申请日期').fill('2026-12-10');
-    await dlg.getByLabel('申请金额（提出金额）').fill('1000');
+    await dlg.getByLabel('申请金额').fill('1000');
     await expect(dlg.getByRole('radio', { name: '待处理' })).toHaveAttribute('aria-checked', 'true');
     await dismissToasts(page);
     await dlg.getByRole('button', { name: '保存出金' }).click();
@@ -173,22 +175,30 @@ test.describe('Settings + Cash (mock)', () => {
     await expect(dlg).toHaveCount(0);
     await waitForSettled(page, 250);
 
-    await expect(metric('costs')).toContainText('−$550.00');
-    await expect(metric('pending-out')).toContainText('$1,000.00');
-    await expect(metric('paid-out')).toContainText('$0.00');
+    await expect(metric('costs')).toContainText(/已支付成本\s*\$550\.00/);
+    await expect(metric('costs')).not.toContainText('−');
+    await expect(metric('pending-out')).toContainText(/在途出金\s*\$1,000\.00/);
+    await expect(metric('paid-out')).toContainText(/实际到账出金\s*\$0\.00/);
     await expect(metric('cash-net')).toContainText('−$550.00');
 
-    // Paid payout: gross 800, paid 2026-12-12, actual net 560 (70% < expected 75% = 600)
+    // Paid payout: gross 800, paid 2026-12-12, actual net 560 (70% < expected 75% = 600).
+    // Phase 4: entering 已到账 leaves the net blank and disables save; fill it manually.
     await navigateHash(page, '#/cash?new=payout');
     dlg = dialog(page, '记出金');
     await expect(dlg).toBeVisible();
     await selectByText(dlg.getByLabel('出金账号'), 'Sync Inherit');
     await dlg.getByLabel('申请日期').fill('2026-12-05');
-    await dlg.getByLabel('申请金额（提出金额）').fill('800');
+    await dlg.getByLabel('申请金额').fill('800');
     await dlg.getByRole('radio', { name: '已到账' }).click();
+    await expect(dlg.getByLabel('实际到账（净额）')).toHaveValue('');
+    await expect(dlg.getByRole('button', { name: '保存出金' })).toBeDisabled();
+    await expect(dlg).toContainText('按估算填入 $600.00');
+    await expect(dlg).not.toContainText('实际比例');
     await dlg.getByLabel('到账日期').fill('2026-12-12');
     await dlg.getByLabel('实际到账（净额）').fill('560');
     // Estimate at 75% = 600, actual 560 → diff −40, actual ratio 70%
+    await expect(dlg.getByRole('button', { name: '保存出金' })).toBeEnabled();
+    await expect(dlg).toContainText('预计到账 · 按当前分成估算');
     await expect(dlg).toContainText('$600.00');
     await expect(dlg).toContainText('−$40.00');
     await expect(dlg).toContainText('实际比例 70%');
@@ -198,10 +208,12 @@ test.describe('Settings + Cash (mock)', () => {
     await waitForSettled(page, 300);
 
     // Cash truth: paid net 560 − costs 550 = +10; pending 1,000 separately.
-    await expect(metric('costs')).toContainText('−$550.00');
-    await expect(metric('paid-out')).toContainText('+$560.00');
+    await expect(metric('costs')).toContainText(/已支付成本\s*\$550\.00/);
+    await expect(metric('costs')).not.toContainText('−');
+    await expect(metric('paid-out')).toContainText(/实际到账出金\s*\$560\.00/);
+    await expect(metric('paid-out')).not.toContainText('+$');
     await expect(metric('paid-out')).toContainText('申请金额 $800.00');
-    await expect(metric('pending-out')).toContainText('$1,000.00');
+    await expect(metric('pending-out')).toContainText(/在途出金\s*\$1,000\.00/);
     await expect(metric('cash-net')).toContainText('+$10.00');
 
     // Ledger table rows (desktop layout at 1440): costs, refund, firm-level cost, payout rows.
@@ -233,9 +245,13 @@ test.describe('Settings + Cash (mock)', () => {
     await expect(pendingRow).toContainText('$1,000.00');
     await expect(pendingRow).toContainText('计入在途出金');
 
-    // Filters: 出金 tab shows only the two payouts; 成本 tab shows the three costs.
+    // Filters: 出金 tab shows only the two payouts (filtered summary keeps positive neutral figures);
+    // 成本 tab shows the three costs.
     await main.getByRole('radio', { name: /^出金/ }).click();
     await expect(table.locator('tbody tr')).toHaveCount(2);
+    await expect(main).toContainText('已到账 $560.00');
+    await expect(main).toContainText('在途 $1,000.00');
+    await expect(main).not.toContainText('已到账 +$560.00');
     await main.getByRole('radio', { name: /^成本/ }).click();
     await expect(table.locator('tbody tr')).toHaveCount(3);
     await main.getByRole('radio', { name: /^全部/ }).click();

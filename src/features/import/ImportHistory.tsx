@@ -217,7 +217,7 @@ export function ImportHistory({
                           className={cn(
                             'font-mono text-[17px] leading-tight font-semibold tabular-nums',
                             rolledBack
-                              ? 'text-ink-3 line-through decoration-ink-4/70'
+                              ? 'text-ink-3 line-through decoration-ink-3/70'
                               : signedToneClass(net),
                           )}
                           data-testid="history-impact"
@@ -240,10 +240,7 @@ export function ImportHistory({
                               : 'border-line-subtle bg-surface-1/70',
                           )}
                         >
-                          <FileText
-                            className={cn('h-3.5 w-3.5 shrink-0', rolledBack ? 'text-ink-4' : 'text-ink-3')}
-                            aria-hidden="true"
-                          />
+                          <FileText className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
                           <span
                             className={cn(
                               'max-w-[240px] truncate font-medium',

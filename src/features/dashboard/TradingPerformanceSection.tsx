@@ -1,5 +1,6 @@
 import { AlertTriangle, ArrowRight } from 'lucide-react';
 import { Badge, InfoHint, Panel } from '@/components/ui';
+import { useDisplayCurrency } from '@/lib/currency';
 import { cn, formatMoney } from '@/lib/format';
 import type { MetricSummary } from '@/lib/types';
 import { ESTIMATED_HINT, SPLIT_RULE_HINT } from './parts';
@@ -10,6 +11,7 @@ export interface TradingPerformanceSectionProps {
 }
 
 export function TradingPerformanceSection({ summary }: TradingPerformanceSectionProps) {
+  useDisplayCurrency();
   const pre = summary.preSplitPnlCents;
   const after = summary.afterSplitPnlCents;
   const splitImpact = after - pre;
@@ -43,14 +45,14 @@ export function TradingPerformanceSection({ summary }: TradingPerformanceSection
         </div>
       </div>
 
-      <div className="grid gap-6 p-5 xl:grid-cols-12 xl:gap-8">
-        <div className="min-w-0 xl:col-span-7">
+      <div className="grid gap-6 p-5 lg:grid-cols-12 lg:gap-6 xl:gap-8">
+        <div className="min-w-0 lg:col-span-7">
           <div className="grid gap-3 sm:grid-cols-[1fr_auto_1fr]">
             <div className="min-w-0 rounded-lg border border-line bg-surface-2/50 px-4 py-3.5">
               <div className="micro-label">分成前交易净盈亏</div>
               <div
                 className={cn(
-                  'mt-2 font-mono text-[24px] leading-none tracking-tight tabular-nums sm:text-[27px] xl:text-[30px]',
+                  'mt-2 font-mono text-[23px] leading-none tracking-tight tabular-nums sm:text-[26px] lg:text-[25px] xl:text-[30px]',
                   toneTextClass(pre),
                 )}
               >
@@ -69,20 +71,20 @@ export function TradingPerformanceSection({ summary }: TradingPerformanceSection
               <div aria-hidden="true" className="absolute top-0 left-0 h-full w-[2px] bg-accent" />
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <div className="micro-label text-accent">分成后交易净收益</div>
-                <span className="rounded border border-line bg-surface-1/80 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-ink-3">
+                <span className="rounded border border-line bg-surface-1/80 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-ink-3">
                   分成影响 {signedMoney(splitImpact)}
                 </span>
               </div>
               <div
                 className={cn(
-                  'mt-2 font-mono text-[26px] leading-none tracking-tight tabular-nums sm:text-[30px] xl:text-[33px]',
+                  'mt-2 font-mono text-[26px] leading-none tracking-tight tabular-nums sm:text-[30px] lg:text-[28px] xl:text-[33px]',
                   toneTextClass(after),
                 )}
               >
                 {signedMoney(after)}
               </div>
               <div className="mt-2 text-[11px] leading-snug text-ink-3">
-                每账户每日按当日比例折算后汇总
+                按日折算汇总
               </div>
             </div>
           </div>
@@ -91,7 +93,7 @@ export function TradingPerformanceSection({ summary }: TradingPerformanceSection
             <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2/40 px-3.5 py-2.5">
               <div>
                 <div className="text-xs text-ink-2">分成前净收益</div>
-                <div className="mt-0.5 text-[10px] text-ink-3">扣除成本后</div>
+                <div className="mt-0.5 text-[11px] text-ink-3">扣除成本后</div>
               </div>
               <div
                 className={cn(
@@ -105,7 +107,7 @@ export function TradingPerformanceSection({ summary }: TradingPerformanceSection
             <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2/40 px-3.5 py-2.5">
               <div>
                 <div className="text-xs text-ink-2">分成后净收益</div>
-                <div className="mt-0.5 text-[10px] text-ink-3">扣除成本后</div>
+                <div className="mt-0.5 text-[11px] text-ink-3">扣除成本后</div>
               </div>
               <div
                 className={cn(
@@ -125,11 +127,11 @@ export function TradingPerformanceSection({ summary }: TradingPerformanceSection
           )}
         </div>
 
-        <div className="min-w-0 xl:col-span-5">
+        <div className="min-w-0 lg:col-span-5">
           <div className="rounded-lg border border-line bg-surface-2/40 p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="micro-label">盈亏构成</div>
-              <span className="text-[10px] text-ink-3">四项相加 = 分成前</span>
+              <span className="text-[11px] text-ink-3">四项相加 = 分成前</span>
             </div>
 
             <dl className="mt-2.5 divide-y divide-line-subtle">
@@ -179,15 +181,6 @@ export function TradingPerformanceSection({ summary }: TradingPerformanceSection
               </div>
             </div>
           </div>
-
-          {summary.hasEstimatedDays && (
-            <div className="mt-3 flex items-start gap-2 rounded-md border border-warning-line bg-warning-soft px-3 py-2 text-[11px] leading-snug text-warning">
-              <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                含估算日：未覆盖 Cash History 的日期暂用 Performance 成交估算；导入流水后会自动以流水为准。
-              </span>
-            </div>
-          )}
         </div>
       </div>
     </Panel>

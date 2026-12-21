@@ -117,15 +117,15 @@ export function DashboardOnboarding({ seeding, onSeedDemo }: DashboardOnboarding
           <div className="mt-auto pt-7">
             <div className="grid gap-2 border-t border-line pt-5 text-xs text-ink-3 sm:grid-cols-3">
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] text-accent">01</span>
+                <span className="font-mono text-[11px] text-accent">01</span>
                 <span>新建机构与账号</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] text-accent">02</span>
+                <span className="font-mono text-[11px] text-accent">02</span>
                 <span>记录成本 / 出金</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] text-accent">03</span>
+                <span className="font-mono text-[11px] text-accent">03</span>
                 <span>导入流水并核对</span>
               </div>
             </div>
@@ -137,7 +137,7 @@ export function DashboardOnboarding({ seeding, onSeedDemo }: DashboardOnboarding
         <div className="rounded-xl border border-line bg-surface-1 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <div className="micro-label">三条账本 · 一套口径</div>
-            <span className="font-mono text-[10px] tracking-wide text-ink-3">LOCAL LEDGER</span>
+            <span className="font-mono text-[11px] tracking-wide text-ink-3">LOCAL LEDGER</span>
           </div>
 
           <div className="mt-4 space-y-2.5">
@@ -157,9 +157,9 @@ export function DashboardOnboarding({ seeding, onSeedDemo }: DashboardOnboarding
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span className="font-mono text-[10px] text-ink-3">{ledger.step}</span>
+                      <span className="font-mono text-[11px] text-ink-3">{ledger.step}</span>
                       <h3 className="text-[13px] font-semibold text-ink">{ledger.title}</h3>
-                      <span className="font-mono text-[10px] tracking-wider text-ink-3 uppercase">
+                      <span className="font-mono text-[11px] tracking-wider text-ink-3 uppercase">
                         {ledger.tag}
                       </span>
                     </div>

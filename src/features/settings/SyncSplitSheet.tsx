@@ -251,7 +251,7 @@ function SyncForm({ firms, accountTypes, accounts, defaultFirmId, onClose, onSyn
                         title={`目标：${targetLabel} ${formatSplitRate(targetBps)}`}
                       >
                         {formatSplitRate(account.currentSplitBps)}
-                        <ArrowRight className="h-3 w-3 text-ink-4" aria-hidden="true" />
+                        <ArrowRight className="h-3 w-3 text-ink-3" aria-hidden="true" />
                         <span className="font-medium text-accent">{formatSplitRate(targetBps)}</span>
                       </span>
                     )}

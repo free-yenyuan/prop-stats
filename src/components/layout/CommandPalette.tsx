@@ -30,7 +30,8 @@ export interface CommandItem {
   label: string;
   description: string;
   to: string;
-  routeBadge: string;
+  /** Optional short action badge; navigation rows intentionally show no route fragment. */
+  routeBadge?: string;
   keywords: string;
   icon: ReactNode;
   tone?: 'default' | 'profit' | 'loss' | 'accent';
@@ -97,7 +98,6 @@ const COMMAND_ITEMS: ReadonlyArray<CommandItem> = [
     label: '总览',
     description: '查看已落袋净收益、回本进度、分成前后对比与每日盈亏',
     to: '/',
-    routeBadge: '#/',
     keywords: '总览 仪表盘 首页 概览 回本 收益 dashboard overview home pnl',
     icon: <LayoutDashboard className="h-4 w-4" aria-hidden="true" />,
   },
@@ -107,7 +107,6 @@ const COMMAND_ITEMS: ReadonlyArray<CommandItem> = [
     label: '账号',
     description: '管理所有 Prop 账号状态切换、分成比例与单账号明细',
     to: '/accounts',
-    routeBadge: '#/accounts',
     keywords: '账号 账户 列表 状态 爆仓 accounts list status eval funded live',
     icon: <WalletCards className="h-4 w-4" aria-hidden="true" />,
   },
@@ -117,7 +116,6 @@ const COMMAND_ITEMS: ReadonlyArray<CommandItem> = [
     label: '资金流水',
     description: '核对全部成本支出与出金记录，追踪真实落袋现金流',
     to: '/cash',
-    routeBadge: '#/cash',
     keywords: '资金流水 账本 成本 出金 现金流 cash ledger flow costs payouts',
     icon: <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />,
   },
@@ -127,7 +125,6 @@ const COMMAND_ITEMS: ReadonlyArray<CommandItem> = [
     label: '导入记录',
     description: '导入 Tradovate 报表、查看历史导入批次或执行回滚',
     to: '/import',
-    routeBadge: '#/import',
     keywords: '导入记录 历史 批次 回滚 Tradovate imports history batches rollback',
     icon: <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />,
   },
@@ -137,7 +134,6 @@ const COMMAND_ITEMS: ReadonlyArray<CommandItem> = [
     label: '设置',
     description: '维护 Prop Firm 机构、账号类型与默认分成规则',
     to: '/settings',
-    routeBadge: '#/settings',
     keywords: '设置 配置 机构 账号类型 分成 settings firms plans split',
     icon: <Settings2 className="h-4 w-4" aria-hidden="true" />,
   },
@@ -316,16 +312,18 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span
-                    className={cn(
-                      'rounded border px-1.5 py-0.5 font-mono text-[11px]',
-                      active
-                        ? 'border-accent-line bg-accent-soft text-accent'
-                        : 'border-line bg-surface-1 text-ink-3',
-                    )}
-                  >
-                    {item.routeBadge}
-                  </span>
+                  {item.routeBadge && (
+                    <span
+                      className={cn(
+                        'rounded border px-1.5 py-0.5 font-mono text-[11px]',
+                        active
+                          ? 'border-accent-line bg-accent-soft text-accent'
+                          : 'border-line bg-surface-1 text-ink-3',
+                      )}
+                    >
+                      {item.routeBadge}
+                    </span>
+                  )}
                   {active && (
                     <CornerDownLeft className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                   )}
@@ -370,9 +368,6 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             placeholder="输入命令或页面，例如：记成本、记出金、导入 Tradovate、新建账号…"
             className="h-6 min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-3 focus-visible:outline-none"
           />
-          <kbd className="rounded border border-line-strong bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-ink-3">
-            ESC
-          </kbd>
         </div>
 
         {/* Results */}
@@ -397,30 +392,25 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           )}
         </div>
 
-        {/* Footer key hints */}
-        <div className="flex items-center justify-between gap-3 border-t border-line bg-surface-2/55 px-4 py-2 text-[11px] text-ink-3">
-          <div className="flex items-center gap-3.5">
-            <span className="inline-flex items-center gap-1">
-              <kbd className="rounded border border-line-strong bg-surface-1 px-1 py-px font-mono text-[10px] text-ink-2">
-                ↑↓
-              </kbd>
-              <span>选择</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="rounded border border-line-strong bg-surface-1 px-1 py-px font-mono text-[10px] text-ink-2">
-                ↵
-              </kbd>
-              <span>执行</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="rounded border border-line-strong bg-surface-1 px-1 py-px font-mono text-[10px] text-ink-2">
-                Esc
-              </kbd>
-              <span>关闭</span>
-            </span>
-          </div>
-          <span className="font-mono text-[10px] tracking-wider text-ink-3">
-            PROPSTATS TERMINAL
+        {/* Footer key hints (single Esc hint) */}
+        <div className="flex items-center gap-3.5 border-t border-line bg-surface-2/55 px-4 py-2 text-[11px] text-ink-3">
+          <span className="inline-flex items-center gap-1">
+            <kbd className="rounded border border-line-strong bg-surface-1 px-1 py-px font-mono text-[11px] text-ink-2">
+              ↑↓
+            </kbd>
+            <span>选择</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <kbd className="rounded border border-line-strong bg-surface-1 px-1 py-px font-mono text-[11px] text-ink-2">
+              ↵
+            </kbd>
+            <span>执行</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <kbd className="rounded border border-line-strong bg-surface-1 px-1 py-px font-mono text-[11px] text-ink-2">
+              Esc
+            </kbd>
+            <span>关闭</span>
           </span>
         </div>
       </div>

@@ -381,11 +381,11 @@ export default function AccountsPage() {
               sub={
                 <>
                   <span className="text-info">Eval {totals.byStatus.eval}</span>
-                  <span className="mx-1.5 text-ink-4" aria-hidden="true">
+                  <span className="mx-1.5 text-ink-3" aria-hidden="true">
                     ·
                   </span>
                   <span className="text-accent">Funded {totals.byStatus.funded}</span>
-                  <span className="mx-1.5 text-ink-4" aria-hidden="true">
+                  <span className="mx-1.5 text-ink-3" aria-hidden="true">
                     ·
                   </span>
                   <span className="text-profit">Live {totals.byStatus.live}</span>
@@ -651,7 +651,7 @@ export default function AccountsPage() {
                     </th>
                     <th scope="col" className={`${thNum} align-bottom leading-snug`}>
                       <span className="block">Tradovate 余额</span>
-                      <span className="block font-normal text-ink-4">/ 最近动态</span>
+                      <span className="block font-normal text-ink-3">/ 最近动态</span>
                     </th>
                     <th scope="col" className={`${thBase} pr-4 text-right`}>
                       操作
@@ -688,7 +688,7 @@ export default function AccountsPage() {
                               </div>
                             </div>
                             <ChevronRight
-                              className="h-4 w-4 shrink-0 text-ink-4 transition-terminal group-hover:translate-x-0.5 group-hover:text-accent"
+                              className="h-4 w-4 shrink-0 text-ink-3 transition-terminal group-hover:translate-x-0.5 group-hover:text-accent"
                               aria-hidden="true"
                             />
                           </div>
@@ -730,7 +730,7 @@ export default function AccountsPage() {
                           <span className="text-ink-2">
                             {formatSignedMoney(a.summary.preSplitPnlCents)}
                           </span>
-                          <span className="mx-0.5 text-ink-4" aria-hidden="true">
+                          <span className="mx-0.5 text-ink-3" aria-hidden="true">
                             →
                           </span>
                           <span className={pnlTextClass(a.summary.afterSplitPnlCents)}>

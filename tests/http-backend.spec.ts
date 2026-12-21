@@ -279,7 +279,7 @@ test.describe('Real backend E2E @http', () => {
     await expect(watchRow).toContainText('Funded');
     await expect(watchRow).toContainText('90%');
 
-    /* ----- duplicate re-upload blocked ----- */
+    /* ----- duplicate re-upload: neutral 无新增记录 (no blocker wording), commit disabled ----- */
     await navigateHash(page, '#/import');
     await waitForSettled(page);
     const continueBtn = page.getByRole('button', { name: '继续导入' });
@@ -295,10 +295,16 @@ test.describe('Real backend E2E @http', () => {
     const cashCard2 = main.getByTestId('preview-file-Cash History.csv');
     await expect(perfCard2).toContainText('已导入过');
     await expect(cashCard2).toContainText('已导入过');
-    await expect(workspace2).toContainText('暂不可提交');
+    await expect(workspace2).toContainText('无新增记录');
+    await expect(workspace2).toContainText('文件内容均已入账，不会重复记账');
+    await expect(workspace2).not.toContainText('暂不可提交');
+    await expect(workspace2).not.toContainText('还需处理');
+    await expect(workspace2).not.toContainText('待处理');
     const commitBtn2 = page.getByRole('group', { name: '提交导入' }).getByRole('button', { name: /确认导入/ });
     await expect(commitBtn2).toBeDisabled();
-    await expect(page.getByRole('list', { name: '阻止提交的原因' })).toBeVisible();
+    await expect(page.getByRole('list', { name: '阻止提交的原因' })).toHaveCount(0);
+    await expect(perfCard2).toContainText('该文件没有新增行（重复 146 行），未参与本次核对与写入');
+    await expect(cashCard2).toContainText('该文件没有新增行（重复 418 行），未参与本次核对与写入');
     const extPanel2 = page.getByTestId('external-account-PAAPEX2514430000043');
     await expect(extPanel2).toContainText('已关联');
     await expect(extPanel2).toContainText('HTTP Import 50K');
@@ -476,12 +482,25 @@ test.describe('Real backend E2E @http', () => {
     const apexCnyRow = main.getByRole('row', { name: /Apex 50K/ });
     await expect(apexCnyRow).toContainText('+¥13,429.80');
     await expect(apexCnyRow).toContainText('¥373,429.80');
+    // Axis zero ticks follow CNY (¥0) while the ledger stays USD.
+    const cnyCumulativeZero = main.locator('[data-testid="cumulative-axis-tick"][data-axis-zero="true"]');
+    await expect(cnyCumulativeZero).toHaveCount(1);
+    await expect(cnyCumulativeZero).toHaveText('¥0');
+    const cnyDailyZero = main.locator(
+      '[data-testid="daily-pnl-chart"] [data-testid="daily-axis-tick"][data-axis-zero="true"]',
+    );
+    await expect(cnyDailyZero).toHaveCount(1);
+    await expect(cnyDailyZero).toHaveText('¥0');
 
     await topCurrency.getByRole('button', { name: 'USD' }).click();
     await expect(perfCny).toContainText('+$1,865.25');
     await expect(perfCny).toContainText('+$1,678.72');
     const apexUsdRow = main.getByRole('row', { name: /Apex 50K/ });
     await expect(apexUsdRow).toContainText('$51,865.25');
+    await expect(main.locator('[data-testid="cumulative-axis-tick"][data-axis-zero="true"]')).toHaveText('$0');
+    await expect(
+      main.locator('[data-testid="daily-pnl-chart"] [data-testid="daily-axis-tick"][data-axis-zero="true"]'),
+    ).toHaveText('$0');
     const dashUsd = await api<{ summary: { preSplitPnlCents: number; afterSplitPnlCents: number } }>(
       request,
       'get_dashboard',
@@ -607,7 +626,7 @@ test.describe('Real backend E2E @http', () => {
 
     // Split change effective 2026-12-09 -> 80% (overrides account_override): 12/08 stays at 90%, 12/10 becomes 80%.
     await dismissToasts(page);
-    await main.getByRole('button', { name: '调整分成' }).first().click();
+    await main.getByRole('button', { name: /^调整分成比例，当前 90%/ }).click();
     const splitDlg = dialog(page, '调整分成比例');
     await expect(splitDlg).toBeVisible();
     await splitDlg.getByLabel('生效日期').fill('2026-12-09');
@@ -666,6 +685,10 @@ test.describe('Real backend E2E @http', () => {
     await expect(payoutDlg).toBeVisible();
     await payoutDlg.getByRole('radio', { name: '已到账' }).click();
     await payoutDlg.getByLabel('实际到账日期').fill('2026-12-15');
+    // Phase 4: switching to 已到账 leaves 实际到账净额 blank and disables saving (no auto-fill).
+    await expect(payoutDlg.getByLabel('实际到账净额')).toHaveValue('');
+    await expect(payoutDlg.getByRole('button', { name: '保存修改' })).toBeDisabled();
+    await expect(payoutDlg).toContainText('按估算填入 $480.00');
     await payoutDlg.getByLabel('实际到账净额').fill('500');
     // Expected at 80% (rate at paidOn 2026-12-15) = 480; actual 500 → +20 over, ratio 83.33%.
     await expect(payoutDlg).toContainText('$480.00');
@@ -679,7 +702,7 @@ test.describe('Real backend E2E @http', () => {
     // Cash truth: paid net 500 − costs 250 = +250; pending 0; preSplitNet 300−250 = +50; afterSplitNet 340−250 = +90.
     await expect(kpi).toContainText(/已落袋净收益\s*\+\$250\.00/);
     await expect(kpi).toContainText(/待处理出金\s*\$0\.00/);
-    await expect(kpi).toContainText(/到账出金\s*\$500\.00/);
+    await expect(kpi).toContainText(/到账出金（含在途）\s*\$500\.00/);
     await expect(kpi).toContainText(/已到账部分申请毛额\s*\$600\.00/);
     await expect(kpi).toContainText(/分成后净收益（扣成本）\s*\+\$90\.00/);
     await expect(kpi).toContainText(/总成本\s*\$250\.00/);

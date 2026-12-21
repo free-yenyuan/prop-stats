@@ -1,4 +1,4 @@
-import { CircleAlert, Info, Landmark, ReceiptText, ShieldCheck, Wallet } from 'lucide-react';
+import { CircleAlert, Landmark, ReceiptText, Wallet } from 'lucide-react';
 import { Badge, InfoHint, Panel } from '@/components/ui';
 import { useDisplayCurrency } from '@/lib/currency';
 import { cn, formatMoney } from '@/lib/format';
@@ -31,9 +31,7 @@ function buildPayback(paidOut: number, totalCosts: number): PaybackView {
         complete: true,
         headline: '已回本',
         detail:
-          over > 0
-            ? `已超额回收 ${formatMoney(over)}，成本已全部覆盖。`
-            : '实际到账出金刚好覆盖全部成本。',
+          over > 0 ? `已超额回收 ${formatMoney(over)}` : '到账出金已覆盖全部成本。',
         headlineClass: 'text-profit',
         percentLabel: '100%',
         barClass: 'bg-profit',
@@ -155,20 +153,18 @@ export function CashTruthSection({ summary, rangeFrom, rangeTo }: CashTruthSecti
             </div>
             <span className="font-mono text-[11px] tracking-wide text-ink-3">{currency.code}</span>
           </div>
-          <p className="mt-2 max-w-2xl text-xs leading-relaxed text-ink-3">
-            已到账出金按实际到账净额计，减去全部交易成本。这是真正落袋的现金结果，不再乘分成。
-          </p>
-
-          {paidOut === 0 && totalCosts === 0 && (
-            <div className="mt-3 flex items-start gap-2 rounded-md border border-line bg-surface-2/45 px-3 py-2 text-[11px] leading-relaxed text-ink-2">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-              <span>
-                尚未登记出金与成本，已落袋暂为 {formatMoney(0)}。
-                {summary.afterSplitPnlCents !== 0
-                  ? `交易业绩中的分成后交易净收益 ${signedMoney(summary.afterSplitPnlCents)} 仅属于交易表现，实际出金到账后才计入现金。`
-                  : '登记实际到账出金或成本后，这里会自动更新。'}
-              </span>
-            </div>
+          {paidOut === 0 && totalCosts === 0 ? (
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-ink-2">
+              尚未登记出金与成本，已落袋暂为{' '}
+              <span className="font-mono tabular-nums">{formatMoney(0)}</span>。
+              {summary.afterSplitPnlCents !== 0
+                ? `分成后交易净收益 ${signedMoney(summary.afterSplitPnlCents)} 仅属于交易表现，实际出金到账后才计入现金。`
+                : '登记实际到账出金或成本后会自动更新。'}
+            </p>
+          ) : (
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-ink-3">
+              实际到账出金净额减去已支付成本，不再乘分成。
+            </p>
           )}
 
           <div className="mt-5 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3">
@@ -185,7 +181,7 @@ export function CashTruthSection({ summary, rangeFrom, rangeTo }: CashTruthSecti
               >
                 {signedMoney(paidOut)}
               </div>
-              <div className="mt-1 text-[10px] text-ink-3">已到账 · 实际净额</div>
+              <div className="mt-1 text-[11px] text-ink-3">实际到账净额</div>
             </div>
             <div className="bg-surface-1 px-4 py-3">
               <div className="flex items-center gap-1.5 text-[11px] text-ink-3">
@@ -195,7 +191,7 @@ export function CashTruthSection({ summary, rangeFrom, rangeTo }: CashTruthSecti
               <div className="mt-1.5 font-mono text-[18px] leading-tight tracking-tight text-ink tabular-nums sm:text-[19px]">
                 {formatMoney(totalCosts)}
               </div>
-              <div className="mt-1 text-[10px] text-ink-3">100% 计入 · 含费用返还</div>
+              <div className="mt-1 text-[11px] text-ink-3">100% 计入 · 含返还</div>
             </div>
             <div className="bg-surface-1 px-4 py-3">
               <div className="flex items-center gap-1.5 text-[11px] text-ink-3">
@@ -210,7 +206,7 @@ export function CashTruthSection({ summary, rangeFrom, rangeTo }: CashTruthSecti
               >
                 {formatMoney(pendingOut)}
               </div>
-              <div className="mt-1 text-[10px] text-ink-3">待处理申请 · 不计入已落袋</div>
+              <div className="mt-1 text-[11px] text-ink-3">待处理 · 不计入已落袋</div>
             </div>
           </div>
 
@@ -280,10 +276,6 @@ export function CashTruthSection({ summary, rangeFrom, rangeTo }: CashTruthSecti
           </div>
         </div>
 
-        <div className="mt-4 flex items-start gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2 text-[11px] leading-snug text-ink-3">
-          <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-          <span>成本不参与分成；回本只看实际到账净额与已支付总成本。</span>
-        </div>
       </Panel>
     </section>
   );

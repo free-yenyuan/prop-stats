@@ -168,7 +168,7 @@ export function SplitStatusTab({ detail, onAdjustSplit }: SplitStatusTabProps) {
                 content="每日分成后盈亏按当日生效比例单独四舍五入到美分，再逐日加总，保证表格与合计精确到分。修改分成比例只影响生效日期及之后的交易日。"
               />
             </div>
-            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-ink-2 marker:text-ink-4">
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-ink-2 marker:text-ink-3">
               <li>
                 每日分成后盈亏 = 当日分成前盈亏 × 当日生效比例，四舍五入到美分；合计为逐日结果之和。
               </li>

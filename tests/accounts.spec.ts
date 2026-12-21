@@ -259,14 +259,32 @@ test.describe('Accounts (mock)', () => {
     await cashTab.getByRole('button', { name: /编辑出金：待处理 2026\.12\.16/ }).click();
     payoutDialog = dialog(page, '编辑出金记录');
     await expect(payoutDialog).toBeVisible();
+    // Phase 4: switching to 已到账 NEVER auto-fills the actual net; save stays disabled until valid.
     await payoutDialog.getByRole('radio', { name: '已到账' }).click();
+    await expect(payoutDialog.getByLabel('实际到账净额')).toHaveValue('');
+    await expect(payoutDialog.getByRole('button', { name: '保存修改' })).toBeDisabled();
+    await expect(payoutDialog).toContainText('按估算填入 $1,020.00');
+    await expect(payoutDialog).toContainText('到账估算（参考）');
+    await expect(payoutDialog).toContainText('估算到账（按分成）');
+    await expect(payoutDialog).toContainText('$1,020.00');
+    await expect(payoutDialog).toContainText('待填写实际到账');
+    // Comparison/ratio values only appear once a net value exists (the hint sentence mentions
+    // "实际比例与差额" but no ratio/diff values are rendered yet).
+    await expect(payoutDialog).toContainText('填写后才显示实际比例与差额');
+    await expect(payoutDialog).not.toContainText('75%');
+    await expect(payoutDialog).not.toContainText('与估算差额');
+    await expect(payoutDialog).not.toContainText('−$120.00');
+
     await payoutDialog.getByLabel('实际到账日期').fill('2026-12-18');
     await payoutDialog.getByLabel('实际到账净额').fill('900');
+    await expect(payoutDialog.getByRole('button', { name: '保存修改' })).toBeEnabled();
     // 85% estimate on gross 1,200 = 1,020 → actual 900 is −120 under; ratio 75%.
-    await expect(payoutDialog).toContainText('预计到账（按分成）');
-    await expect(payoutDialog).toContainText('$1,020.00');
-    await expect(payoutDialog).toContainText('−$120.00');
+    await expect(payoutDialog).toContainText('实际到账');
+    await expect(payoutDialog).toContainText('实际比例');
     await expect(payoutDialog).toContainText('75%');
+    await expect(payoutDialog).toContainText('与估算差额');
+    await expect(payoutDialog).toContainText('−$120.00');
+    await expect(payoutDialog).toContainText('按估算填入 $1,020.00');
     await dismissToasts(page);
     await payoutDialog.getByRole('button', { name: '保存修改' }).click();
     await expect(page.getByText('出金记录已更新').first()).toBeVisible();
@@ -275,7 +293,7 @@ test.describe('Accounts (mock)', () => {
 
     // Cash truth moves: paid net 900 − costs 500 = +400; pending back to 0.
     await expect(kpi).toContainText(/已落袋净收益\s*\+\$400\.00/);
-    await expect(kpi).toContainText(/到账出金\s*\$900\.00/);
+    await expect(kpi).toContainText(/到账出金（含在途）\s*\$900\.00/);
     await expect(kpi).toContainText(/待处理出金\s*\$0\.00/);
     await expect(kpi).toContainText(/已到账部分申请毛额\s*\$1,200\.00/);
     // afterSplitNet = 850 − 500 = +350 (cost never scaled).
@@ -287,8 +305,8 @@ test.describe('Accounts (mock)', () => {
     await expect(payoutRow).toContainText('$1,020.00');
     await expect(payoutRow).toContainText('−$120.00');
 
-    /* ---------- 6. Split change effective 2026-12-09 (80%) ---------- */
-    await main.getByRole('button', { name: '调整分成' }).first().click();
+    /* ---------- 6. Split change effective 2026-12-09 (80%) via the header split control ---------- */
+    await main.getByRole('button', { name: /^调整分成比例，当前 85%/ }).click();
     const splitDialog = dialog(page, '调整分成比例');
     await expect(splitDialog).toBeVisible();
     await splitDialog.getByLabel('生效日期').fill('2026-12-09');

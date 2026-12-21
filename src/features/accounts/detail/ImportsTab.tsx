@@ -97,17 +97,7 @@ export function ImportsTab({ detail, onImport }: ImportsTabProps) {
             compact
             icon={<FileSpreadsheet className="h-4 w-4" aria-hidden="true" />}
             title="暂无导入记录"
-            description="导入 Tradovate Cash History.csv 或 Performance.csv 后，解析与提交结果会显示在这里。"
-            action={
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Upload className="h-3.5 w-3.5" aria-hidden="true" />}
-                onClick={onImport}
-              >
-                导入 Tradovate
-              </Button>
-            }
+            description="使用右上角「前往导入」导入 Tradovate Cash History.csv 或 Performance.csv 后，解析与提交结果会显示在这里。"
           />
         </div>
       ) : (
@@ -148,10 +138,7 @@ export function ImportsTab({ detail, onImport }: ImportsTabProps) {
               {imports.map((b) => (
                 <tr
                   key={b.id}
-                  className={cn(
-                    'border-b border-line-subtle transition-terminal last:border-0 hover:bg-white/[0.025]',
-                    b.status === 'rolled_back' && 'opacity-70',
-                  )}
+                  className="border-b border-line-subtle transition-terminal last:border-0 hover:bg-white/[0.025]"
                 >
                   <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums text-ink-2">
                     {historyStamp(b.importedAt)}

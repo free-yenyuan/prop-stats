@@ -1,5 +1,6 @@
 import { InlineError, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useDisplayCurrency } from '@/lib/currency';
 import { useApiQuery } from '@/lib/query';
 import type { DashboardResponse } from '@/lib/types';
 import { AccountsWatchlist } from './AccountsWatchlist';
@@ -17,6 +18,7 @@ export interface DashboardViewProps {
 }
 
 export function DashboardView({ from, to }: DashboardViewProps) {
+  useDisplayCurrency();
   const queryKey = `dashboard:${from ?? 'all'}:${to ?? 'all'}`;
   const { data, loading, error, reload } = useApiQuery<DashboardResponse>(queryKey, () =>
     api.getDashboard({ from, to }),
@@ -26,6 +28,8 @@ export function DashboardView({ from, to }: DashboardViewProps) {
     if (error) return <DashboardError message={error} onRetry={reload} />;
     return <DashboardSkeleton />;
   }
+
+  const showFirms = data.firms.length > 1;
 
   return (
     <div aria-busy={loading || undefined} className="space-y-4">
@@ -49,9 +53,9 @@ export function DashboardView({ from, to }: DashboardViewProps) {
       <CumulativeChartPanel data={data} from={from} to={to} />
       <DailyPnlPanel rows={data.dailyPnl} />
 
-      <div className="grid items-start gap-4 xl:grid-cols-12">
-        <AccountsWatchlist accounts={data.accounts} />
-        <FirmsBreakdown firms={data.firms} />
+      <div className={showFirms ? 'grid items-start gap-4 xl:grid-cols-12' : 'grid items-start gap-4'}>
+        <AccountsWatchlist accounts={data.accounts} fullWidth={!showFirms} />
+        {showFirms && <FirmsBreakdown firms={data.firms} />}
       </div>
 
       <RecentActivityPanel items={data.recentActivity} />

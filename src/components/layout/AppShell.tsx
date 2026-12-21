@@ -611,7 +611,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Search className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
               <span className="hidden text-ink-3 sm:inline">快速跳转…</span>
-              <kbd className="hidden rounded border border-line-strong bg-surface-2 px-1.5 py-px font-mono text-[10px] text-ink-2 sm:inline">
+              <kbd className="hidden rounded border border-line-strong bg-surface-2 px-1.5 py-px font-mono text-[11px] text-ink-2 sm:inline">
                 Ctrl K
               </kbd>
             </button>
@@ -619,7 +619,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               to="/accounts?new=1"
               className={cn(
-                'hidden h-9 items-center gap-1.5 rounded-md border border-line-strong bg-surface-2 px-3 text-xs font-medium text-ink transition-terminal hover:bg-surface-3 active:bg-surface-4 sm:inline-flex',
+                'hidden h-9 items-center gap-1.5 rounded-md border border-line-strong bg-surface-2 px-3 text-xs font-medium text-ink transition-terminal hover:bg-surface-3 active:bg-surface-4 md:inline-flex',
                 isMobile && 'min-h-11',
               )}
             >

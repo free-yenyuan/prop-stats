@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
-import { ArrowRight, Check, Coins, Info, Undo2 } from 'lucide-react';
+import { ArrowRight, Check, Coins, Undo2 } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -50,7 +50,7 @@ function formatCnyAtRate(usdCents: number, rateX10000: number): string {
 }
 
 /**
- * 显示货币 panel: USD ⇄ CNY display toggle plus the CNY reference rate editor.
+ * 显示货币 panel: always ordered 币种 → 汇率 → 预览 on every width.
  * Nothing here touches ledger data — only the localStorage display preference.
  */
 export function CurrencyPanel() {
@@ -82,18 +82,6 @@ export function CurrencyPanel() {
     if (rateError) setRateError(null);
   };
 
-  const applyRate = () => {
-    const parsed = parseCnyRateInput(draft);
-    if (!parsed.ok) {
-      setRateError(parsed.error);
-      return;
-    }
-    const nextInput = cnyRateToInput(parsed.rateX10000);
-    setDraft(nextInput);
-    setRateError(null);
-    updateRate(parsed.rateX10000);
-  };
-
   const updateRate = (rateX10000: number) => {
     const unchanged = rateX10000 === currency.cnyRateX10000;
     setDisplayCurrency({ cnyRateX10000: rateX10000 });
@@ -105,6 +93,18 @@ export function CurrencyPanel() {
           ? `1 USD = ${rateLabel} CNY，页面金额已按新汇率折算。`
           : `1 USD = ${rateLabel} CNY，切换到 CNY 后将按此汇率折算。`,
     });
+  };
+
+  const applyRate = () => {
+    const parsed = parseCnyRateInput(draft);
+    if (!parsed.ok) {
+      setRateError(parsed.error);
+      return;
+    }
+    const nextInput = cnyRateToInput(parsed.rateX10000);
+    setDraft(nextInput);
+    setRateError(null);
+    updateRate(parsed.rateX10000);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -137,105 +137,28 @@ export function CurrencyPanel() {
       }
       subtitle="账本与录入始终以 USD 记账；显示货币只改变金额的展示单位，不修改历史数据。"
     >
-      <div className="grid gap-5 lg:grid-cols-[1.05fr_1fr] lg:items-start">
-        {/* Left: toggle, explanation, live preview */}
-        <div className="min-w-0 space-y-3.5">
-          <div>
-            <div className="text-xs font-medium tracking-wide text-ink-2">显示货币</div>
-            <div className="mt-1.5 max-w-[320px]">
-              <SegmentedControl<DisplayCurrencyCode>
-                value={currency.code}
-                onChange={handleCurrencyChange}
-                options={CURRENCY_OPTIONS}
-                ariaLabel="显示货币"
-                fullWidth
-              />
-            </div>
+      <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+        {/* 1 · 币种 */}
+        <div className="min-w-0 space-y-3">
+          <div className="text-xs font-medium tracking-wide text-ink-2">显示货币</div>
+          <div className="max-w-[320px]">
+            <SegmentedControl<DisplayCurrencyCode>
+              value={currency.code}
+              onChange={handleCurrencyChange}
+              options={CURRENCY_OPTIONS}
+              ariaLabel="显示货币"
+              fullWidth
+            />
           </div>
-
-          <p className="text-[12.5px] leading-relaxed text-ink-2">
-            账本与所有录入 / 导入始终以 <span className="font-mono text-ink">USD</span>{' '}
-            记账；显示货币开关只改变金额的展示单位，不修改任何历史数据。CNY 使用参考汇率折算（逐项按四舍五入到分）。
+          <p className="flex items-start gap-2 text-[12.5px] leading-relaxed text-ink-2">
+            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-profit" aria-hidden="true" />
+            <span>
+              CNY 金额 = USD 金额 × 参考汇率，逐项四舍五入到分；录入、导入与保存的数据始终保持 USD 不变。
+            </span>
           </p>
-
-          <ul className="space-y-1.5 rounded-md border border-line-subtle bg-surface-2/35 px-3.5 py-3 text-xs leading-relaxed text-ink-3">
-            <li className="flex gap-2">
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-profit" aria-hidden="true" />
-              <span>录入、编辑、导入与保存的数据保持 USD 分值不变，切换只影响展示。</span>
-            </li>
-            <li className="flex gap-2">
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-profit" aria-hidden="true" />
-              <span>CNY 金额 = USD 金额 × 参考汇率，逐项四舍五入到分。</span>
-            </li>
-            <li className="flex gap-2">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
-              <span>顶部栏可随时切换 USD / CNY，无需回到设置页。</span>
-            </li>
-          </ul>
-
-          <div
-            className="rounded-md border border-line bg-surface-2/35 px-3.5 py-3"
-            data-testid="currency-preview"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <span className="micro-label">实时预览</span>
-              <span className="inline-flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ink-3">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-                <span>
-                  当前显示货币{' '}
-                  <span className="font-mono font-medium text-ink-2">{currency.code}</span>
-                </span>
-                <span className="text-ink-4" aria-hidden="true">
-                  ·
-                </span>
-                <span>
-                  1 USD ={' '}
-                  <span className="font-mono tabular-nums text-ink-2">
-                    {formatCnyRate(currency.cnyRateX10000)}
-                  </span>{' '}
-                  CNY
-                </span>
-              </span>
-            </div>
-
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span className="text-xs text-ink-3">示例：</span>
-              <span className="font-mono text-[19px] leading-none font-medium tabular-nums text-ink">
-                $1,000.00
-              </span>
-              <ArrowRight className="h-4 w-4 text-ink-4" aria-hidden="true" />
-              <span
-                className="font-mono text-[19px] leading-none font-medium tabular-nums text-accent"
-                data-testid="cny-rate-preview"
-              >
-                {formatCnyAtRate(SAMPLE_USD_CENTS, previewRate)}
-              </span>
-            </div>
-
-            <p className="mt-2 text-[11.5px] leading-relaxed text-ink-3">
-              {previewUsesDraft
-                ? `预览按输入中的汇率 ${formatCnyRate(previewRate)} 折算，点击「应用汇率」后生效。`
-                : `按已应用汇率 ${formatCnyRate(currency.cnyRateX10000)} 折算，逐项四舍五入到分。`}
-            </p>
-
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line-subtle pt-2.5 text-[11.5px]">
-              <span className="text-ink-3">当前显示效果（随顶部栏切换）</span>
-              <span className="font-mono tabular-nums text-ink-2">
-                {formatMoney(123_456)}
-                <span className="px-1.5 text-ink-4" aria-hidden="true">
-                  ·
-                </span>
-                {formatMoney(-56_000)}
-                <span className="px-1.5 text-ink-4" aria-hidden="true">
-                  ·
-                </span>
-                {formatMoney(186_525)}
-              </span>
-            </div>
-          </div>
         </div>
 
-        {/* Right: CNY reference rate editor */}
+        {/* 2 · 汇率 */}
         <div className="min-w-0 space-y-3 rounded-lg border border-line bg-surface-2/25 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="micro-label">CNY 参考汇率</div>
@@ -252,7 +175,7 @@ export function CurrencyPanel() {
             htmlFor="cny-rate-input"
             error={rateError ?? undefined}
             hint="1 USD 可兑换的人民币金额，范围 0.5 ~ 20，最多 4 位小数；仅用于 CNY 展示折算。"
-            extra={<span className="text-[11px] text-ink-4">默认 7.2</span>}
+            extra={<span className="text-[11px] text-ink-3">默认 7.2</span>}
           >
             <div className="flex items-center gap-2">
               <span className="shrink-0 font-mono text-xs whitespace-nowrap text-ink-2 select-none">
@@ -300,11 +223,7 @@ export function CurrencyPanel() {
               aria-live="polite"
               className={cn(
                 'ml-auto inline-flex items-center gap-1.5 text-[11.5px]',
-                dirty
-                  ? parsedDraft.ok
-                    ? 'text-warning'
-                    : 'text-loss'
-                  : 'text-ink-4',
+                dirty ? (parsedDraft.ok ? 'text-warning' : 'text-loss') : 'text-ink-3',
               )}
             >
               {dirty ? (
@@ -321,9 +240,67 @@ export function CurrencyPanel() {
           </div>
 
           <p className="text-[11.5px] leading-relaxed text-ink-3">
-            按 Enter 也可应用汇率。汇率保存在本机，仅用于展示折算，不会写入账本或改动任何历史记录；未应用的输入不会保留。当前显示
-            USD 时修改汇率同样会保存，切换到 CNY 后立即按新汇率折算。
+            按 Enter 可应用；汇率仅保存在本机并用于展示折算，不会写入账本。
           </p>
+        </div>
+
+        {/* 3 · 预览（整行，位于币种与汇率下方） */}
+        <div
+          className="min-w-0 rounded-md border border-line bg-surface-2/35 px-3.5 py-3 lg:col-span-2"
+          data-testid="currency-preview"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span className="micro-label">示例预览</span>
+            <span className="inline-flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ink-3">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+              <span>
+                当前显示货币{' '}
+                <span className="font-mono font-medium text-ink-2">{currency.code}</span>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                1 USD ={' '}
+                <span className="font-mono tabular-nums text-ink-2">
+                  {formatCnyRate(currency.cnyRateX10000)}
+                </span>{' '}
+                CNY
+              </span>
+            </span>
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <span className="text-xs text-ink-3">示例：</span>
+            <span className="font-mono text-[19px] leading-none font-medium tabular-nums text-ink">
+              $1,000.00
+            </span>
+            <ArrowRight className="h-4 w-4 self-center text-ink-3" aria-hidden="true" />
+            <span
+              className="font-mono text-[19px] leading-none font-medium tabular-nums text-accent"
+              data-testid="cny-rate-preview"
+            >
+              {formatCnyAtRate(SAMPLE_USD_CENTS, previewRate)}
+            </span>
+            <span className="text-[11.5px] leading-relaxed text-ink-3">
+              {previewUsesDraft
+                ? `按输入中的汇率 ${formatCnyRate(previewRate)} 预览，点击「应用汇率」后生效。`
+                : `按已应用汇率 ${formatCnyRate(currency.cnyRateX10000)} 折算，逐项四舍五入到分。`}
+            </span>
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line-subtle pt-2.5 text-[11.5px]">
+            <span className="text-ink-3">当前显示效果</span>
+            <span className="font-mono tabular-nums text-ink-2">
+              {formatMoney(123_456)}
+              <span className="px-1.5 text-ink-3" aria-hidden="true">
+                ·
+              </span>
+              {formatMoney(-56_000)}
+              <span className="px-1.5 text-ink-3" aria-hidden="true">
+                ·
+              </span>
+              {formatMoney(186_525)}
+            </span>
+          </div>
         </div>
       </div>
     </Panel>

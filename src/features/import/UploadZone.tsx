@@ -105,7 +105,7 @@ export function UploadZone({ onFiles, disabled = false, reading = false }: Uploa
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          'group relative flex w-full cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-dashed px-5 py-9 text-center transition-terminal select-none sm:py-11',
+          'group relative flex w-full cursor-pointer flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-dashed px-5 py-7 text-center transition-terminal select-none sm:py-8',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
           'disabled:cursor-not-allowed disabled:opacity-60',
           dragOver
@@ -146,7 +146,7 @@ export function UploadZone({ onFiles, disabled = false, reading = false }: Uploa
         <span
           aria-hidden="true"
           className={cn(
-            'inline-flex h-12 w-12 items-center justify-center rounded-xl border transition-terminal',
+            'inline-flex h-11 w-11 items-center justify-center rounded-xl border transition-terminal',
             dragOver
               ? 'border-accent-line bg-accent-soft text-accent'
               : 'border-line-strong bg-surface-2 text-accent group-hover:-translate-y-0.5 group-hover:border-accent-line',
@@ -161,23 +161,22 @@ export function UploadZone({ onFiles, disabled = false, reading = false }: Uploa
               ? '正在读取文件…'
               : dragOver
                 ? '松开鼠标即可添加文件'
-                : '拖拽 Tradovate CSV 到此处，或点击选择文件'}
+                : '拖拽 CSV 到此处，或点击选择文件'}
           </span>
-          <span id="import-dropzone-hint" className="max-w-xl text-xs leading-relaxed text-ink-3">
-            支持一次选择多个文件（推荐同时导入 Performance 与 Cash History），按表头自动识别报表类型，不依赖文件名。
+          <span id="import-dropzone-hint" className="max-w-xl text-xs leading-relaxed text-ink-2">
+            支持多选，Performance 与 Cash History 可同时导入。
           </span>
         </span>
 
-        <span className="pointer-events-none flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-ink-3">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            仅在本机解析
-          </span>
+        <span className="pointer-events-none flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-ink-3">
           <span className="inline-flex items-center gap-1.5">
             <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
             仅接受 .csv
           </span>
-          <span className="hidden sm:inline">可拖拽 · 可点击 · 可多选</span>
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            仅在本机解析，不上传网络
+          </span>
         </span>
       </button>
     </div>

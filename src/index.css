@@ -17,11 +17,14 @@
   --line-strong: rgba(255, 255, 255, 0.14);
   --line-accent: rgba(230, 180, 92, 0.36);
 
-  /* Ink scale */
+  /* Ink scale
+     --ink-3: #909cac gives 6.22:1 on surface-2 and 6.64:1 on surface-1 (AA for 11px
+     micro labels); old #6f7b8a was 4.03:1 / 4.30:1. Never weaken ink-3 text with
+     opacity modifiers. --ink-4 is for decorative/disabled icons only, not readable text. */
   --ink: #eef2f6;
   --ink-1: #eef2f6;
   --ink-2: #a6b0bd;
-  --ink-3: #6f7b8a;
+  --ink-3: #909cac;
   --ink-4: #4d5765;
 
   /* Semantic accents */

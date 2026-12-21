@@ -17,6 +17,7 @@ import {
   formatDateTimeFull,
   formatDateTimeShort,
 } from '@/lib/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import type { ActivityItem } from '@/lib/types';
 import { ActionLink } from './parts';
 import { activityDisplay } from './dashboard-utils';
@@ -65,12 +66,13 @@ export interface RecentActivityPanelProps {
 }
 
 export function RecentActivityPanel({ items }: RecentActivityPanelProps) {
-  const visible = useMemo(() => items.slice(0, 8), [items]);
+  useDisplayCurrency();
+  const visible = useMemo(() => items.slice(0, 4), [items]);
 
   return (
     <Panel
       title="最近动态"
-      subtitle="导入、出金、成本与手工收益的最新记录（不随日期筛选变化）"
+      subtitle="最新 4 条记录 · 不随日期筛选变化"
       actions={
         <ActionLink
           to="/cash"
@@ -78,7 +80,7 @@ export function RecentActivityPanel({ items }: RecentActivityPanelProps) {
           size="sm"
           trailingIcon={<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
         >
-          资金流水
+          全部
         </ActionLink>
       }
     >
@@ -129,7 +131,7 @@ export function RecentActivityPanel({ items }: RecentActivityPanelProps) {
                       {item.detail || '—'}
                     </p>
                     <time
-                      className="shrink-0 pt-px font-mono text-[10px] whitespace-nowrap tabular-nums text-ink-3"
+                      className="shrink-0 pt-px font-mono text-[11px] whitespace-nowrap tabular-nums text-ink-3"
                       dateTime={item.date}
                       title={dateTitle}
                     >
@@ -139,7 +141,7 @@ export function RecentActivityPanel({ items }: RecentActivityPanelProps) {
                 </div>
                 {target && (
                   <ChevronRight
-                    className="mt-1 h-3.5 w-3.5 shrink-0 text-ink-4 transition-colors group-hover:text-ink-2"
+                    className="mt-1 h-3.5 w-3.5 shrink-0 text-ink-3 transition-colors group-hover:text-ink-2"
                     aria-hidden="true"
                   />
                 )}

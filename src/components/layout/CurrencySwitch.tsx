@@ -30,8 +30,10 @@ function describeCurrency(
 
 /**
  * Top-bar display-currency toggle (USD ⇄ CNY).
- * - ≥ lg (1024px): two-option segmented pill with `aria-pressed` and group label 「显示货币」.
- * - < lg: compact single toggle showing the active symbol + code, with a clear aria-label.
+ * - ≥ sm (640px): two-option segmented pill (`$ USD` / `¥ CNY`, `aria-pressed`,
+ *   group label 「显示货币」) so both currencies stay visible at 768.
+ * - < sm (640px): compact single toggle showing the active symbol + code; its
+ *   `aria-label` states the current currency and `title` names the switch target.
  * Switching only changes display formatting; amounts and inputs stay USD-backed.
  */
 export function CurrencySwitch({ touch = false }: CurrencySwitchProps) {
@@ -42,13 +44,13 @@ export function CurrencySwitch({ touch = false }: CurrencySwitchProps) {
 
   return (
     <>
-      {/* lg+: two-option segmented pill */}
+      {/* sm+: two-option segmented pill (visible at 768) */}
       <div
         role="group"
         aria-label="显示货币"
         aria-describedby={hintId}
         title={activeTitle}
-        className="hidden shrink-0 items-center rounded-md border border-line bg-surface-1 p-0.5 lg:inline-flex"
+        className="hidden shrink-0 items-center rounded-md border border-line bg-surface-1 p-0.5 sm:inline-flex"
       >
         {DISPLAY_CURRENCY_ORDER.map((code) => {
           const active = currency.code === code;
@@ -81,7 +83,7 @@ export function CurrencySwitch({ touch = false }: CurrencySwitchProps) {
         })}
       </div>
 
-      {/* < lg: compact single toggle reflecting the active display currency */}
+      {/* < sm (640px): compact single toggle reflecting the active display currency */}
       <button
         type="button"
         onClick={() => toggleDisplayCurrency()}
@@ -91,7 +93,7 @@ export function CurrencySwitch({ touch = false }: CurrencySwitchProps) {
         className={cn(
           'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-accent-line bg-accent-soft px-2.5 font-mono text-[11px] font-medium tracking-wide text-accent tabular-nums transition-terminal select-none',
           'hover:border-accent/50 hover:bg-accent/20 hover:text-accent-hover active:bg-accent/25',
-          'lg:hidden',
+          'sm:hidden',
           touch && 'min-h-11',
         )}
       >

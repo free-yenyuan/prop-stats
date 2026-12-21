@@ -1,13 +1,5 @@
-import { Activity, AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react';
-import {
-  Badge,
-  Button,
-  EmptyState,
-  IconButton,
-  InfoHint,
-  Panel,
-  type BadgeTone,
-} from '@/components/ui';
+import { Activity, AlertTriangle, Pencil, Trash2 } from 'lucide-react';
+import { EmptyState, IconButton, InfoHint, Panel } from '@/components/ui';
 import type {
   AccountDetail,
   DailyPnlRow,
@@ -26,36 +18,40 @@ import {
 
 export interface PnlTabProps {
   detail: AccountDetail;
-  onAddManual: () => void;
   onEditManual: (entry: ManualPnlEntry) => void;
   onDeleteManual: (entry: ManualPnlEntry) => void;
 }
 
-const SOURCE_META: Record<PnlSource, { label: string; tone: BadgeTone }> = {
-  ledger: { label: '流水', tone: 'neutral' },
-  manual: { label: '手工', tone: 'accent' },
-  trades: { label: '交易估算', tone: 'warning' },
+const SOURCE_META: Record<PnlSource, { label: string; dot: string }> = {
+  ledger: { label: '流水', dot: 'bg-ink-3' },
+  manual: { label: '手工', dot: 'bg-accent' },
+  trades: { label: '交易估算', dot: 'bg-warning' },
 };
 
 const SOURCE_ORDER: PnlSource[] = ['ledger', 'manual', 'trades'];
 
+/** Lightweight non-interactive source text + dot (no bordered pills). */
 function SourceBadges({ row }: { row: DailyPnlRow }) {
   const ordered = SOURCE_ORDER.filter((s) => row.sources.includes(s));
   if (ordered.length === 0) return <span className="text-ink-3">—</span>;
   return (
-    <span className="flex flex-wrap items-center gap-1">
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-ink-3">
       {ordered.map((source) => (
-        <Badge key={source} size="sm" tone={SOURCE_META[source].tone} dot={source === 'trades'}>
+        <span key={source} className="inline-flex items-center gap-1 whitespace-nowrap">
+          <span
+            className={cn('h-1.5 w-1.5 shrink-0 rounded-full', SOURCE_META[source].dot)}
+            aria-hidden="true"
+          />
           {SOURCE_META[source].label}
-        </Badge>
+        </span>
       ))}
       {row.isEstimated && (
         <span
-          className="inline-flex items-center text-warning"
+          className="inline-flex items-center gap-1 whitespace-nowrap text-warning"
           title="当日不在已提交 Cash History 的覆盖区间内，盈亏来自 Performance 交易明细估算（不含佣金）"
         >
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="sr-only">含估算</span>
+          含估算
         </span>
       )}
     </span>
@@ -83,7 +79,7 @@ function PnlBars({ rows }: { rows: DailyPnlRow[] }) {
             {rows.map((r) => {
               const pct = Math.min(46, Math.max(2, (Math.abs(r.afterSplitCents) / maxAbs) * 46));
               const tone =
-                r.afterSplitCents > 0 ? 'bg-profit' : r.afterSplitCents < 0 ? 'bg-loss' : 'bg-ink-4';
+                r.afterSplitCents > 0 ? 'bg-profit' : r.afterSplitCents < 0 ? 'bg-loss' : 'bg-ink-3';
               return (
                 <div
                   key={r.date}
@@ -212,7 +208,7 @@ function PnlCards({ rows, summary, fallbackSplitBps, hasOther }: PnlCardsProps) 
                 {formatSignedMoney(summary.preSplitPnlCents)}
               </span>
             </span>
-            <span className="text-ink-4" aria-hidden="true">
+            <span className="text-ink-3" aria-hidden="true">
               →
             </span>
             <span className="font-mono text-base font-semibold tabular-nums">
@@ -262,7 +258,7 @@ function PnlCards({ rows, summary, fallbackSplitBps, hasOther }: PnlCardsProps) 
   );
 }
 
-export function PnlTab({ detail, onAddManual, onEditManual, onDeleteManual }: PnlTabProps) {
+export function PnlTab({ detail, onEditManual, onDeleteManual }: PnlTabProps) {
   const { account, dailyPnl, manualPnl } = detail;
   const s = account.summary;
   const ascRows = [...dailyPnl].sort((a, b) => a.date.localeCompare(b.date));
@@ -318,16 +314,6 @@ export function PnlTab({ detail, onAddManual, onEditManual, onDeleteManual }: Pn
         padding="none"
         title="每日收益明细"
         subtitle="按交易日汇总现金流与手工记录；被现金流覆盖的日期只采用流水口径，不重复计算交易明细。"
-        actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
-            onClick={onAddManual}
-          >
-            记收益
-          </Button>
-        }
       >
         {ascRows.length === 0 ? (
           <div className="p-4">
@@ -335,24 +321,14 @@ export function PnlTab({ detail, onAddManual, onEditManual, onDeleteManual }: Pn
               compact
               icon={<Activity className="h-4 w-4" aria-hidden="true" />}
               title="暂无收益记录"
-              description="导入 Tradovate Cash History / Performance，或手工补录某日盈亏后，这里会按交易日展示分成前→分成后明细。"
+              description="导入 Tradovate Cash History / Performance 后，这里会按交易日展示分成前→分成后明细；缺失日期可用页头「记收益」手工补录。"
               action={
-                <>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
-                    onClick={onAddManual}
-                  >
-                    记收益
-                  </Button>
-                  <a
-                    href="#/import"
-                    className="inline-flex h-8 items-center rounded-md border border-line-strong bg-surface-2 px-3 text-xs font-medium text-ink transition-terminal hover:bg-surface-3"
-                  >
-                    去导入
-                  </a>
-                </>
+                <a
+                  href="#/import"
+                  className="inline-flex h-8 items-center rounded-md border border-line-strong bg-surface-2 px-3 text-xs font-medium text-ink transition-terminal hover:bg-surface-3"
+                >
+                  去导入
+                </a>
               }
             />
           </div>
@@ -510,42 +486,12 @@ export function PnlTab({ detail, onAddManual, onEditManual, onDeleteManual }: Pn
         )}
       </Panel>
 
-      <Panel
-        padding="none"
-        title="手工收益记录"
-        subtitle="手工录入的盈亏计入对应交易日的分成前盈亏，并按当日比例分成。"
-        actions={
-          manualPnl.length > 0 ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
-              onClick={onAddManual}
-            >
-              记收益
-            </Button>
-          ) : undefined
-        }
-      >
-        {manualPnl.length === 0 ? (
-          <div className="p-4">
-            <EmptyState
-              compact
-              title="暂无手工收益记录"
-              description="未导入流水的账号或日期可手工补录盈亏；正数为盈利，负数为亏损。"
-              action={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
-                  onClick={onAddManual}
-                >
-                  记收益
-                </Button>
-              }
-            />
-          </div>
-        ) : (
+      {manualPnl.length > 0 && (
+        <Panel
+          padding="none"
+          title="手工收益记录"
+          subtitle="手工录入的盈亏计入对应交易日的分成前盈亏，并按当日比例分成。"
+        >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-[13px]">
               <thead>
@@ -609,8 +555,8 @@ export function PnlTab({ detail, onAddManual, onEditManual, onDeleteManual }: Pn
               </tbody>
             </table>
           </div>
-        )}
-      </Panel>
+        </Panel>
+      )}
     </div>
   );
 }

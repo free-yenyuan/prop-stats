@@ -246,15 +246,14 @@ export default function SettingsPage() {
     );
   }
 
-  const localTiles = [
-    { label: '机构', value: firms.length },
-    { label: '账号类型', value: accountTypes.length },
-    { label: '账号', value: counts?.accounts ?? accounts.length },
-    { label: '活跃账号', value: counts?.activeAccounts ?? 0 },
-    { label: '成本记录', value: counts?.costs ?? 0 },
-    { label: '出金记录', value: counts?.payouts ?? 0 },
-    { label: '导入批次', value: counts?.importGroups ?? 0 },
-  ];
+  const ledgerSummary = [
+    `${firms.length} 个机构`,
+    `${accountTypes.length} 个账号类型`,
+    `${counts?.accounts ?? accounts.length} 个账号（活跃 ${counts?.activeAccounts ?? 0}）`,
+    `${counts?.costs ?? 0} 条成本`,
+    `${counts?.payouts ?? 0} 条出金`,
+    `${counts?.importGroups ?? 0} 个导入批次`,
+  ].join(' · ');
 
   const confirmTitle =
     deleteTarget?.kind === 'firm'
@@ -424,7 +423,7 @@ export default function SettingsPage() {
                     {firm.notes ? (
                       <p className="mt-1 text-xs leading-relaxed break-words text-ink-3">{firm.notes}</p>
                     ) : (
-                      <p className="mt-1 text-xs text-ink-4">暂无备注</p>
+                      <p className="mt-1 text-xs text-ink-3">暂无备注</p>
                     )}
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-ink-3">
                       <span className="inline-flex items-center gap-1">
@@ -526,7 +525,7 @@ export default function SettingsPage() {
                         </span>
                       </span>
                       {firmAccountCount > 0 && (
-                        <span className="text-[11.5px] text-ink-4">· {firmAccountCount} 个账号</span>
+                        <span className="text-[11.5px] text-ink-3">· {firmAccountCount} 个账号</span>
                       )}
                     </div>
                     <Button
@@ -566,7 +565,7 @@ export default function SettingsPage() {
                                 自定义 {formatSplitRate(plan.splitBps)}
                               </Badge>
                             )}
-                            <span className="text-[11px] text-ink-4">排序 {plan.sortOrder}</span>
+                            <span className="text-[11px] text-ink-3">排序 {plan.sortOrder}</span>
                           </div>
                           <div className="flex shrink-0 items-center gap-0.5">
                             <IconButton
@@ -601,7 +600,7 @@ export default function SettingsPage() {
       </Panel>
 
       {/* --------------------- 同步默认分成 + 计算口径 ---------------------- */}
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid items-start gap-5 lg:grid-cols-2">
         <Panel
           title={
             <span className="inline-flex items-center gap-2">
@@ -674,7 +673,7 @@ export default function SettingsPage() {
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-[11.5px] leading-relaxed text-ink-4">
+          <p className="mt-3 text-[11.5px] leading-relaxed text-ink-3">
             出金的「预计到账」= 申请金额 × 到账日（未到账时按申请日）生效比例，用于与实际到账对照，不会二次套用到已落袋收益。
           </p>
         </Panel>
@@ -705,19 +704,12 @@ export default function SettingsPage() {
           ) : undefined
         }
       >
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
-          {localTiles.map((tile) => (
-            <div
-              key={tile.label}
-              className="rounded-md border border-line-subtle bg-surface-2/40 px-3 py-2.5"
-            >
-              <div className="text-[11px] text-ink-3">{tile.label}</div>
-              <div className="mt-1 font-mono text-[18px] leading-none font-medium tabular-nums text-ink">
-                {tile.value}
-              </div>
-            </div>
-          ))}
-        </div>
+        <p
+          className="rounded-md border border-line-subtle bg-surface-2/35 px-3.5 py-2.5 font-mono text-[12.5px] leading-relaxed tabular-nums text-ink-2"
+          data-testid="local-ledger-summary"
+        >
+          {ledgerSummary}
+        </p>
 
         {isEmpty ? (
           <div className="mt-4 flex flex-col gap-3 rounded-md border border-line bg-surface-2/40 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -742,7 +734,7 @@ export default function SettingsPage() {
             </div>
           </div>
         ) : (
-          <p className="mt-3.5 text-[11.5px] leading-relaxed text-ink-4">
+          <p className="mt-2.5 text-[11.5px] leading-relaxed text-ink-3">
             所有修改自动保存到本机账本，不依赖网络。迁移或备份设备时，请一并保留本机数据库文件。
           </p>
         )}
