@@ -112,29 +112,27 @@ export interface DateRangeFilterProps {
 
 export function DateRangeFilter({ range }: DateRangeFilterProps) {
   return (
-    <section aria-label="日期筛选" className="mb-4 overflow-hidden rounded-lg border border-line bg-surface-1">
-      <div className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="micro-label inline-flex items-center gap-1.5">
-            <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-            统计区间
-          </span>
-          <div className="max-w-full overflow-x-auto">
-            <SegmentedControl<DatePreset>
-              ariaLabel="统计区间预设"
-              value={range.preset}
-              onChange={range.setPreset}
-              options={PRESET_OPTIONS}
-              size="sm"
-            />
-          </div>
+    <section aria-label="日期筛选" className="mb-3.5">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <span className="micro-label inline-flex items-center gap-1.5">
+          <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+          区间
+        </span>
+        <div className="max-w-full overflow-x-auto">
+          <SegmentedControl<DatePreset>
+            ariaLabel="统计区间预设"
+            value={range.preset}
+            onChange={range.setPreset}
+            options={PRESET_OPTIONS}
+            size="sm"
+          />
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="ml-auto flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           {range.preset === 'custom' && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-ink-3">从</span>
-              <div className="w-[140px] shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-ink-3">从</span>
+              <div className="w-[132px] shrink-0">
                 <DateInput
                   id="dashboard-custom-from"
                   aria-label="自定义开始日期"
@@ -143,8 +141,8 @@ export function DateRangeFilter({ range }: DateRangeFilterProps) {
                   onChange={(event) => range.setCustomFrom(event.target.value)}
                 />
               </div>
-              <span className="text-xs text-ink-3">至</span>
-              <div className="w-[140px] shrink-0">
+              <span className="text-[11px] text-ink-3">至</span>
+              <div className="w-[132px] shrink-0">
                 <DateInput
                   id="dashboard-custom-to"
                   aria-label="自定义结束日期"
@@ -155,17 +153,14 @@ export function DateRangeFilter({ range }: DateRangeFilterProps) {
               </div>
             </div>
           )}
-          <div className="flex items-baseline gap-2 text-xs" aria-live="polite">
-            <span className="micro-label">当前区间</span>
+          <div className="flex items-baseline gap-1.5 text-[11px]" aria-live="polite">
+            <span className="micro-label">当前</span>
             <span className="font-mono tabular-nums text-ink-2">{range.activeLabel}</span>
           </div>
         </div>
       </div>
       {range.customError && (
-        <p
-          role="alert"
-          className="border-t border-loss-line bg-loss-soft px-4 py-2 text-xs leading-relaxed text-loss"
-        >
+        <p role="alert" className="mt-1.5 text-[11px] leading-snug text-loss">
           {range.customError}
         </p>
       )}

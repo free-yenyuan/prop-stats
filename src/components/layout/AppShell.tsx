@@ -98,7 +98,7 @@ function resolveRouteContext(pathname: string): RouteContextMeta {
   if (pathname === '/') {
     return {
       section: '总览',
-      subtitle: '真实落袋收益、回本进度与分成前后盈亏',
+      subtitle: '真实落袋收益、现金 ROI 与分成前后盈亏',
     };
   }
   if (pathname === '/accounts') {
@@ -435,11 +435,14 @@ function SidebarContent({
         {collapsed ? (
           <Tooltip content="本地账本 · 自动保存" side="right" className="w-full justify-center">
             <div
+              role="status"
+              tabIndex={0}
               aria-label="本地账本 · 自动保存"
-              className="mx-auto flex h-8 w-10 items-center justify-center rounded-md border border-line bg-surface-1/75"
+              title="本地账本 · 自动保存"
+              className="mx-auto inline-flex h-8 w-12 cursor-help items-center justify-center gap-1 rounded-md border border-line-subtle bg-surface-1/55 text-[11px] leading-none font-medium text-ink-3 transition-terminal hover:border-line hover:bg-surface-1 hover:text-ink-2"
             >
-              <span className="h-2 w-2 rounded-full bg-profit" aria-hidden="true" />
-              <span className="sr-only">本地账本 · 自动保存</span>
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-profit" aria-hidden="true" />
+              <span aria-hidden="true">本地</span>
             </div>
           </Tooltip>
         ) : (
@@ -605,13 +608,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setPaletteOpen(true)}
               aria-label="打开命令面板 (Ctrl+K)"
               className={cn(
-                'inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line bg-surface-1 px-2.5 text-xs text-ink-2 transition-terminal hover:border-line-strong hover:bg-surface-2 hover:text-ink',
+                'inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-line bg-surface-1 px-2.5 text-xs whitespace-nowrap text-ink-2 transition-terminal hover:border-line-strong hover:bg-surface-2 hover:text-ink',
                 isMobile && 'min-h-11',
               )}
             >
-              <Search className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
-              <span className="hidden text-ink-3 sm:inline">快速跳转…</span>
-              <kbd className="hidden rounded border border-line-strong bg-surface-2 px-1.5 py-px font-mono text-[11px] text-ink-2 sm:inline">
+              <Search className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
+              <span className="hidden shrink-0 text-ink-3 sm:inline">
+                <span className="xl:hidden">搜索页面</span>
+                <span className="hidden xl:inline">搜索页面…</span>
+              </span>
+              <kbd className="hidden shrink-0 rounded border border-line-strong bg-surface-2 px-1.5 py-px font-mono text-[11px] text-ink-2 sm:inline">
                 Ctrl K
               </kbd>
             </button>

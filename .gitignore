@@ -13,3 +13,4 @@ playwright-report/
 screenshots/
 !samples/
 *.log
+.agents/

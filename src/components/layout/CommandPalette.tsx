@@ -96,9 +96,9 @@ const COMMAND_ITEMS: ReadonlyArray<CommandItem> = [
     id: 'nav-dashboard',
     group: 'navigation',
     label: '总览',
-    description: '查看已落袋净收益、回本进度、分成前后对比与每日盈亏',
+    description: '查看已落袋净收益、现金 ROI、分成前后对比与每日盈亏',
     to: '/',
-    keywords: '总览 仪表盘 首页 概览 回本 收益 dashboard overview home pnl',
+    keywords: '总览 仪表盘 首页 概览 ROI roi 回报 收益 dashboard overview home pnl',
     icon: <LayoutDashboard className="h-4 w-4" aria-hidden="true" />,
   },
   {

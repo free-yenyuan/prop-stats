@@ -100,7 +100,7 @@ test.describe('Settings Phase 4 — layout, local ledger summary, empty state (m
     // 打开总览 navigates back to the dashboard.
     await page.locator('main').getByRole('button', { name: '打开总览' }).click();
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/');
-    await expect(page.getByRole('heading', { name: '收益总览', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '交易台总览', level: 1 })).toBeVisible();
 
     await diag.attach(testInfo);
     diag.assertClean();

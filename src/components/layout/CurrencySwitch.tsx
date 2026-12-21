@@ -5,10 +5,12 @@ import {
   CURRENCY_META,
   DISPLAY_CURRENCY_ORDER,
   formatCnyRate,
+  fxRateSourceLabel,
   setDisplayCurrency,
   toggleDisplayCurrency,
   useDisplayCurrency,
   type DisplayCurrencyCode,
+  type DisplayCurrencyState,
 } from '../../lib/currency';
 
 export interface CurrencySwitchProps {
@@ -16,16 +18,23 @@ export interface CurrencySwitchProps {
   touch?: boolean;
 }
 
-function describeCurrency(
-  code: DisplayCurrencyCode,
-  rateX10000: number,
-  prefix = '',
+function describeUsd(prefix = ''): string {
+  return `${prefix}USD（${CURRENCY_META.USD.label}）· 仅折算显示，账本与录入仍以 USD 记账`;
+}
+
+/**
+ * CNY active description: rate + source label (manual / auto provider · date /
+ * default fallback) + USD-ledger reminder, then a short auto-refresh failure note.
+ * The full `rateError` text is never placed in tooltips/titles.
+ */
+function describeCny(
+  currency: DisplayCurrencyState,
+  opts: { shortError?: boolean } = {},
 ): string {
-  const meta = CURRENCY_META[code];
-  if (code === 'CNY') {
-    return `${prefix}${meta.code}（${meta.label}）· 1 USD = ${formatCnyRate(rateX10000)} CNY · 仅折算显示，账本与录入仍以 USD 记账 · 汇率可在设置中修改`;
-  }
-  return `${prefix}${meta.code}（${meta.label}）· 仅折算显示，账本与录入仍以 USD 记账`;
+  const base = `1 USD = ${formatCnyRate(currency.cnyRateX10000)} CNY（${fxRateSourceLabel(currency)}）· 仅折算显示，账本与录入仍以 USD 记账`;
+  const autoFailed = currency.rateMode === 'auto' && Boolean(currency.rateError);
+  if (!autoFailed) return base;
+  return `${base}${opts.shortError ? '· 自动更新失败' : '· 自动更新失败，沿用当前汇率'}`;
 }
 
 /**
@@ -39,7 +48,12 @@ function describeCurrency(
 export function CurrencySwitch({ touch = false }: CurrencySwitchProps) {
   const currency = useDisplayCurrency();
   const hintId = useId();
-  const activeTitle = describeCurrency(currency.code, currency.cnyRateX10000, '当前显示货币：');
+  const activeTitle =
+    currency.code === 'CNY'
+      ? describeCny(currency, { shortError: true })
+      : describeUsd('当前显示货币：');
+  const activeDescription =
+    currency.code === 'CNY' ? describeCny(currency) : describeUsd('当前显示货币：');
   const nextCode: DisplayCurrencyCode = currency.code === 'USD' ? 'CNY' : 'USD';
 
   return (
@@ -64,7 +78,9 @@ export function CurrencySwitch({ touch = false }: CurrencySwitchProps) {
               title={
                 active
                   ? activeTitle
-                  : `切换显示货币为${describeCurrency(code, currency.cnyRateX10000)}`
+                  : code === 'CNY'
+                    ? `切换显示货币为 ${CURRENCY_META.CNY.code}（${CURRENCY_META.CNY.label}）· ${describeCny(currency)}`
+                    : `切换显示货币为${describeUsd()}`
               }
               onClick={() => setDisplayCurrency({ code })}
               className={cn(
@@ -88,6 +104,7 @@ export function CurrencySwitch({ touch = false }: CurrencySwitchProps) {
         type="button"
         onClick={() => toggleDisplayCurrency()}
         aria-label={`切换显示货币，当前 ${currency.code}`}
+        aria-describedby={hintId}
         title={`${activeTitle}（点击切换为 ${nextCode}）`}
         data-currency-option={currency.code}
         className={cn(
@@ -105,7 +122,7 @@ export function CurrencySwitch({ touch = false }: CurrencySwitchProps) {
       </button>
 
       <span id={hintId} className="sr-only">
-        {activeTitle}
+        {activeDescription}
       </span>
     </>
   );

@@ -61,7 +61,19 @@ export function ActionLink({
   );
 }
 
-/** Shared tooltip copy: how cash truth is calculated. */
+/** Unified cockpit explanation — the single InfoHint rendered on the dashboard. */
+export const COCKPIT_RULE_HINT = (
+  <div className="space-y-1.5">
+    <p className="text-xs font-medium text-ink">口径说明</p>
+    <p>现金 ROI = 已落袋净收益 ÷ 已支付成本；已落袋净收益 = 实际到账出金净额 − 已支付总成本。</p>
+    <p>成本为 0 或非正数时无法计算 ROI，显示「—」。</p>
+    <p>分成按日折算，亏损日同比例折算；成本 100% 由交易员承担，不参与分成。</p>
+    <p>出金按实际到账净额计入，不再乘分成；待处理出金不计入现金。</p>
+    <p>未覆盖 Cash History 的日期用 Performance 成交估算，并标记为「估算」。</p>
+  </div>
+);
+
+/** Legacy tooltip copy kept for unused panels. */
 export const CASH_TRUTH_HINT = (
   <div className="space-y-1.5">
     <p className="text-xs font-medium text-ink">已落袋净收益 · 现金口径</p>
@@ -90,10 +102,3 @@ export const ESTIMATED_HINT = (
   </div>
 );
 
-export const PAYBACK_HINT = (
-  <div className="space-y-1.5">
-    <p className="text-xs font-medium text-ink">回本进度</p>
-    <p>回本进度 = 实际到账出金净额 ÷ 已支付总成本。</p>
-    <p>到账超过总成本即视为「已回本」；尚无成本时不会显示误导性的百分比。</p>
-  </div>
-);

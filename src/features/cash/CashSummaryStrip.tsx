@@ -6,7 +6,7 @@ import {
   ReceiptText,
 } from 'lucide-react';
 import { InlineError, Skeleton } from '@/components/ui';
-import { formatCnyRate, useDisplayCurrency } from '@/lib/currency';
+import { formatCnyRate, fxRateSourceLabel, useDisplayCurrency } from '@/lib/currency';
 import { cn, formatMoney } from '@/lib/format';
 import type { MetricSummary } from '@/lib/types';
 import { formatSignedMoney } from './ledger';
@@ -203,7 +203,9 @@ export function CashSummaryStrip({
       <div className="flex justify-end px-1 text-[11px] text-ink-3" data-testid="cash-summary-currency">
         显示货币 {currency.code}
         {currency.code === 'CNY'
-          ? ` · 1 USD = ${formatCnyRate(currency.cnyRateX10000)} CNY · 账本以 USD 记账`
+          ? ` · 1 USD = ${formatCnyRate(currency.cnyRateX10000)} CNY（${fxRateSourceLabel(currency)}）${
+              currency.rateMode === 'auto' && currency.rateError ? ' · 自动更新失败，沿用当前汇率' : ''
+            } · 账本以 USD 记账`
           : ' · 账本基准货币'}
       </div>
       {error && (

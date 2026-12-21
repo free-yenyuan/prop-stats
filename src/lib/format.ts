@@ -206,6 +206,28 @@ export function formatDuration(sec: number): string {
   return s > 0 ? `${m}m ${s}s` : `${m}m`;
 }
 
+/**
+ * Cash ROI percent = 已落袋净收益 ÷ 已支付成本 × 100.
+ * Returns null when there is no positive cost base (ROI would be undefined).
+ */
+export function roiPercent(cashNetCents: number, totalCostsCents: number): number | null {
+  if (totalCostsCents <= 0) return null;
+  return (cashNetCents / totalCostsCents) * 100;
+}
+
+/**
+ * Format cash ROI with an explicit sign and one decimal by default:
+ * "+50.0%", "−100.0%", "0.0%", or "—" when costs are zero/non-positive.
+ */
+export function formatRoi(cashNetCents: number, totalCostsCents: number, digits = 1): string {
+  const pct = roiPercent(cashNetCents, totalCostsCents);
+  if (pct === null) return '—';
+  const rounded = Number(pct.toFixed(digits));
+  const abs = Math.abs(rounded).toFixed(digits);
+  if (rounded === 0) return `${abs}%`;
+  return `${rounded > 0 ? '+' : '−'}${abs}%`;
+}
+
 /** Safe division returning a ratio (0 when denominator is 0). */
 export function ratio(numerator: number, denominator: number): number {
   if (!denominator) return 0;

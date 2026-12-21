@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
-import { ArrowRight, Check, Coins, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, Coins, RefreshCw, Undo2 } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -14,10 +14,15 @@ import {
   DEFAULT_CNY_RATE_X10000,
   cnyRateToInput,
   formatCnyRate,
+  fxRateSourceLabel,
   parseCnyRateInput,
+  refreshDailyFxRate,
+  restoreAutoCnyRate,
   setDisplayCurrency,
+  setManualCnyRate,
   useDisplayCurrency,
   type DisplayCurrencyCode,
+  type FxRefreshResult,
 } from '@/lib/currency';
 import { cn, formatMoney } from '@/lib/format';
 
@@ -28,6 +33,15 @@ const CURRENCY_OPTIONS: ReadonlyArray<{ value: DisplayCurrencyCode; label: strin
 
 /** 1 USD = 1,000.00 USD in cents → CNY display example base. */
 const SAMPLE_USD_CENTS = 100_000;
+
+/** "2026-12-21T09:30:00.000Z" → local "2026-12-21 17:30" (null when missing/invalid). */
+function formatLocalTimestamp(iso: string | null): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 /** Convert USD cents at an explicit CNY rate (same integer rounding as lib/currency). */
 function convertUsdCentsAtRate(usdCents: number, rateX10000: number): number {
@@ -49,9 +63,19 @@ function formatCnyAtRate(usdCents: number, rateX10000: number): string {
   return negative ? `−${body}` : body;
 }
 
+function resultMeta(result: FxRefreshResult): string {
+  return [result.provider, result.rateDate].filter(Boolean).join(' · ');
+}
+
+function resultToastTitle(prefix: string, result: FxRefreshResult): string {
+  const meta = resultMeta(result);
+  return `${prefix} 1 USD = ${formatCnyRate(result.rateX10000)} CNY${meta ? `（${meta}）` : ''}`;
+}
+
 /**
  * 显示货币 panel: always ordered 币种 → 汇率 → 预览 on every width.
- * Nothing here touches ledger data — only the localStorage display preference.
+ * Currency preference, daily auto FX rate, manual override and live preview —
+ * nothing here touches ledger data (only the local display preference).
  */
 export function CurrencyPanel() {
   const currency = useDisplayCurrency();
@@ -59,19 +83,30 @@ export function CurrencyPanel() {
 
   const appliedInput = cnyRateToInput(currency.cnyRateX10000);
   const [draft, setDraft] = useState(appliedInput);
-  const [rateError, setRateError] = useState<string | null>(null);
+  const [draftDirty, setDraftDirty] = useState(false);
+  const [inputError, setInputError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'refresh' | 'restore' | null>(null);
 
-  // Keep the editor in sync when the applied rate changes (apply / restore default / external change).
+  // Follow the applied rate whenever the user is not editing the field.
+  // A manual draft (or a pending validation error) is never overwritten by a refresh.
   useEffect(() => {
-    setDraft(cnyRateToInput(currency.cnyRateX10000));
-    setRateError(null);
-  }, [currency.cnyRateX10000]);
+    if (!draftDirty) setDraft(appliedInput);
+  }, [appliedInput, draftDirty]);
 
   const parsedDraft = parseCnyRateInput(draft);
   const dirty = draft.trim() !== appliedInput;
   const previewRate = parsedDraft.ok ? parsedDraft.rateX10000 : currency.cnyRateX10000;
   const previewUsesDraft = parsedDraft.ok && parsedDraft.rateX10000 !== currency.cnyRateX10000;
-  const isDefaultRate = currency.cnyRateX10000 === DEFAULT_CNY_RATE_X10000 && !dirty && !rateError;
+
+  const isManual = currency.rateMode === 'manual';
+  // restoreAutoCnyRate() switches rateMode to auto before the request settles; keep the manual
+  // badge + loading 恢复自动汇率 button until the restore attempt finishes.
+  const manualView = isManual || busy === 'restore';
+  const modeLabel = manualView ? '手动汇率 · 已暂停自动更新' : '自动更新 · 每日一次';
+  const sourceLabel = fxRateSourceLabel(currency);
+  const fetchedLabel = formatLocalTimestamp(currency.rateFetchedAt);
+  const defaultRateLabel = formatCnyRate(DEFAULT_CNY_RATE_X10000);
+  const isDefaultUnfetched = !manualView && currency.rateSource === 'default' && !currency.rateFetchedAt;
 
   const handleCurrencyChange = (code: DisplayCurrencyCode) => {
     setDisplayCurrency({ code });
@@ -79,32 +114,91 @@ export function CurrencyPanel() {
 
   const handleDraftChange = (value: string) => {
     setDraft(value);
-    if (rateError) setRateError(null);
-  };
-
-  const updateRate = (rateX10000: number) => {
-    const unchanged = rateX10000 === currency.cnyRateX10000;
-    setDisplayCurrency({ cnyRateX10000: rateX10000 });
-    const rateLabel = formatCnyRate(rateX10000);
-    toast.success('汇率已应用', {
-      description: unchanged
-        ? `当前已按 1 USD = ${rateLabel} CNY 折算。`
-        : currency.code === 'CNY'
-          ? `1 USD = ${rateLabel} CNY，页面金额已按新汇率折算。`
-          : `1 USD = ${rateLabel} CNY，切换到 CNY 后将按此汇率折算。`,
-    });
+    setDraftDirty(value.trim() !== appliedInput);
+    if (inputError) setInputError(null);
   };
 
   const applyRate = () => {
+    if (busy) return;
     const parsed = parseCnyRateInput(draft);
     if (!parsed.ok) {
-      setRateError(parsed.error);
+      setInputError(parsed.error);
       return;
     }
     const nextInput = cnyRateToInput(parsed.rateX10000);
+    setInputError(null);
     setDraft(nextInput);
-    setRateError(null);
-    updateRate(parsed.rateX10000);
+    setDraftDirty(false);
+    try {
+      setManualCnyRate(parsed.rateX10000);
+    } catch (err) {
+      setInputError(err instanceof Error ? err.message : '汇率无效');
+      return;
+    }
+    toast.success(
+      `已应用手动汇率 1 USD = ${formatCnyRate(parsed.rateX10000)} CNY，已暂停每日自动更新`,
+      {
+        description:
+          currency.code === 'CNY'
+            ? 'CNY 金额已按手动汇率折算；点击「恢复自动汇率」可重新开启自动更新。'
+            : '当前显示 USD；切换到 CNY 后按手动汇率折算。',
+      },
+    );
+  };
+
+  const handleRefreshNow = async () => {
+    if (busy) return;
+    setBusy('refresh');
+    try {
+      const result = await refreshDailyFxRate({ force: true });
+      if (result.error) {
+        toast.error('未能更新自动汇率', { description: result.error });
+      } else if (result.skipped) {
+        if (result.reason === 'manual') {
+          toast.info('已切换为手动汇率，未采用自动汇率。');
+        } else {
+          toast.info('自动汇率已是最新，无需重复获取。');
+        }
+      } else {
+        toast.success(resultToastTitle('汇率已更新为', result), {
+          description: result.updated ? 'CNY 金额已按新汇率折算。' : '与上次汇率一致。',
+        });
+      }
+    } catch (err) {
+      toast.error('未能更新自动汇率', {
+        description: err instanceof Error ? err.message : '请稍后重试',
+      });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleRestoreAuto = async () => {
+    if (busy) return;
+    setBusy('restore');
+    try {
+      const result = await restoreAutoCnyRate();
+      setInputError(null);
+      setDraft(cnyRateToInput(result.rateX10000));
+      setDraftDirty(false);
+      if (result.error) {
+        toast.error('未能恢复自动汇率', { description: result.error });
+      } else if (result.skipped) {
+        toast.info('自动汇率未更新', {
+          description: result.reason === 'manual' ? '当前为手动汇率。' : '请稍后重试。',
+        });
+      } else {
+        toast.success(resultToastTitle('已恢复自动汇率', result), {
+          description: '每日自动更新已重新启用。',
+        });
+      }
+    } catch (err) {
+      toast.error('未能恢复自动汇率', {
+        description: err instanceof Error ? err.message : '请稍后重试',
+      });
+    } finally {
+      setBusy(null);
+    }
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -112,15 +206,6 @@ export function CurrencyPanel() {
       event.preventDefault();
       applyRate();
     }
-  };
-
-  const handleRestoreDefault = () => {
-    setRateError(null);
-    setDraft(cnyRateToInput(DEFAULT_CNY_RATE_X10000));
-    setDisplayCurrency({ cnyRateX10000: DEFAULT_CNY_RATE_X10000 });
-    toast.success('已恢复默认汇率', {
-      description: `1 USD = ${formatCnyRate(DEFAULT_CNY_RATE_X10000)} CNY`,
-    });
   };
 
   return (
@@ -156,26 +241,87 @@ export function CurrencyPanel() {
               CNY 金额 = USD 金额 × 参考汇率，逐项四舍五入到分；录入、导入与保存的数据始终保持 USD 不变。
             </span>
           </p>
+          <ul className="list-disc space-y-1 rounded-md border border-line-subtle bg-surface-2/35 py-2.5 pr-3.5 pl-7 text-[11.5px] leading-relaxed text-ink-3">
+            <li>
+              自动来源：ExchangeRate-API（主）→ Currency API · jsDelivr → ECB · Frankfurter（备）；免费、无 Key、无需配置。
+            </li>
+            <li>自动模式每个本地自然日最多获取一次；周末与节假日沿用最近交易日汇率。</li>
+            <li>汇率仅用于 CNY 展示折算，不会写入或修改账本。</li>
+          </ul>
         </div>
 
         {/* 2 · 汇率 */}
         <div className="min-w-0 space-y-3 rounded-lg border border-line bg-surface-2/25 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="micro-label">CNY 参考汇率</div>
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-ink-3">
-              当前生效
-              <span className="font-mono font-medium tabular-nums text-ink-2">
-                1 USD = {formatCnyRate(currency.cnyRateX10000)} CNY
-              </span>
+            <span data-testid="fx-mode-badge">
+              <Badge tone={manualView ? 'warning' : 'neutral'} size="sm" dot>
+                {modeLabel}
+              </Badge>
             </span>
           </div>
+
+          <div className="rounded-md border border-line bg-surface-1/70 px-3.5 py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-[11.5px] text-ink-3">当前生效</span>
+                <span
+                  className="font-mono text-[17px] leading-tight font-medium tabular-nums text-ink"
+                  data-testid="fx-current-rate"
+                >
+                  1 USD = {formatCnyRate(currency.cnyRateX10000)} CNY
+                </span>
+              </div>
+              <span className="text-[11.5px] text-ink-3" data-testid="fx-source-label">
+                来源：<span className="text-ink-2">{sourceLabel}</span>
+              </span>
+            </div>
+            {fetchedLabel && (
+              <div className="mt-1 text-[11.5px] leading-relaxed text-ink-3">
+                本地更新{' '}
+                <span className="font-mono tabular-nums text-ink-2" data-testid="fx-fetched-at">
+                  {fetchedLabel}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {currency.rateError ? (
+            <div
+              role="status"
+              data-testid="fx-rate-error"
+              className="flex items-start gap-2 rounded-md border border-warning-line/55 bg-warning-soft/25 px-3 py-2.5 text-[11.5px] leading-relaxed text-ink-2"
+            >
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
+              <div className="min-w-0 space-y-0.5">
+                <p>{currency.rateError}</p>
+                <p className="text-ink-3">
+                  {isDefaultUnfetched
+                    ? `尚未成功获取，当前为默认备用汇率 ${defaultRateLabel}，可点击「立即更新」重试。`
+                    : `当前沿用上次汇率 1 USD = ${formatCnyRate(currency.cnyRateX10000)} CNY，可点击「立即更新」重试。`}
+                </p>
+              </div>
+            </div>
+          ) : isDefaultUnfetched ? (
+            <p
+              data-testid="fx-default-hint"
+              className="rounded-md border border-line bg-surface-2/35 px-3 py-2 text-[11.5px] leading-relaxed text-ink-2"
+            >
+              尚未成功获取，当前为默认备用汇率 {defaultRateLabel}，点击「立即更新」重试。
+            </p>
+          ) : null}
+
+          {manualView && (
+            <p className="text-[11.5px] leading-relaxed text-ink-3">
+              当前使用手动汇率并暂停每日自动更新；点击「恢复自动汇率」将重新获取并恢复每日自动更新。
+            </p>
+          )}
 
           <Field
             label="参考汇率"
             htmlFor="cny-rate-input"
-            error={rateError ?? undefined}
-            hint="1 USD 可兑换的人民币金额，范围 0.5 ~ 20，最多 4 位小数；仅用于 CNY 展示折算。"
-            extra={<span className="text-[11px] text-ink-3">默认 7.2</span>}
+            error={inputError ?? undefined}
+            hint="手动覆盖：1 USD 可兑换的人民币金额，范围 0.5 ~ 20，最多 4 位小数；应用后暂停每日自动更新。"
           >
             <div className="flex items-center gap-2">
               <span className="shrink-0 font-mono text-xs whitespace-nowrap text-ink-2 select-none">
@@ -190,9 +336,9 @@ export function CurrencyPanel() {
                   onFocus={(event) => event.currentTarget.select()}
                   inputMode="decimal"
                   mono
-                  placeholder="7.2"
+                  placeholder="6.7"
                   autoComplete="off"
-                  aria-invalid={rateError ? true : undefined}
+                  aria-invalid={inputError ? true : undefined}
                 />
               </div>
               <span className="shrink-0 font-mono text-xs whitespace-nowrap text-ink-2 select-none">
@@ -202,22 +348,41 @@ export function CurrencyPanel() {
           </Field>
 
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            {manualView ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Undo2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                loading={busy === 'restore'}
+                disabled={busy !== null}
+                onClick={() => {
+                  void handleRestoreAuto();
+                }}
+              >
+                恢复自动汇率
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+                loading={busy === 'refresh'}
+                disabled={busy !== null}
+                onClick={() => {
+                  void handleRefreshNow();
+                }}
+              >
+                立即更新
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
               icon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
+              disabled={busy !== null}
               onClick={applyRate}
             >
               应用汇率
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<Undo2 className="h-3.5 w-3.5" aria-hidden="true" />}
-              disabled={isDefaultRate}
-              onClick={handleRestoreDefault}
-            >
-              恢复默认 7.2
             </Button>
             <span
               aria-live="polite"
@@ -240,7 +405,7 @@ export function CurrencyPanel() {
           </div>
 
           <p className="text-[11.5px] leading-relaxed text-ink-3">
-            按 Enter 可应用；汇率仅保存在本机并用于展示折算，不会写入账本。
+            按 Enter 可应用手动汇率；手动输入不会覆盖已保存的账本数据。
           </p>
         </div>
 

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { InfoHint } from '@/components/ui';
 import type { AccountDetail } from '@/lib/types';
-import { cn, formatDateDot, formatMoney } from '@/lib/format';
+import { cn, formatDateDot, formatMoney, formatRoi, roiPercent } from '@/lib/format';
 import { balanceStaleness, formatSignedMoney, pnlTextClass } from '../utils';
 
 function KpiLabel({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
@@ -49,20 +49,19 @@ export function KpiStrip({ detail }: { detail: AccountDetail }) {
 
   const totalCosts = s.totalCostsCents;
   const paidOut = s.paidOutCents;
-  const recoverPct = totalCosts > 0 ? (paidOut / totalCosts) * 100 : 0;
-  const clampedPct = Math.max(0, Math.min(100, recoverPct));
-  const fullyRecovered = totalCosts > 0 && paidOut >= totalCosts;
-  const remaining = Math.max(0, totalCosts - paidOut);
-  const surplus = paidOut - totalCosts;
+  const cashNet = s.cashNetCents;
 
-  const progressLabel =
-    totalCosts <= 0
-      ? '—'
-      : recoverPct >= 100
-        ? `${recoverPct.toFixed(recoverPct >= 1000 ? 0 : 1)}%`
-        : `${clampedPct.toFixed(1)}%`;
-  const progressClass =
-    totalCosts <= 0 ? 'text-ink-3' : fullyRecovered ? 'text-profit' : 'text-accent';
+  // Cash ROI = 已落袋净收益 ÷ 已支付成本 (undefined when costs ≤ 0; never clamped).
+  const roiPct = roiPercent(cashNet, totalCosts);
+  const roiLabel = formatRoi(cashNet, totalCosts);
+  const roiDefined = roiPct !== null;
+  const roiClass = !roiDefined
+    ? 'text-ink-3'
+    : roiLabel.startsWith('+')
+      ? 'text-profit'
+      : roiLabel.startsWith('−')
+        ? 'text-loss'
+        : 'text-ink';
 
   const staleness = balanceStaleness(account.latestBalanceDate, account.lastActivityDate);
   const balance = account.latestBalanceCents;
@@ -72,8 +71,8 @@ export function KpiStrip({ detail }: { detail: AccountDetail }) {
     <section aria-label="账号关键指标" className="space-y-3">
       {/* Hero + three secondary numbers */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1.08fr)_minmax(0,1fr)_minmax(0,1.17fr)]">
-        {/* 已落袋净收益：equation + break-even progress */}
-        <div className="flex min-w-0 flex-col rounded-lg border border-line-strong bg-surface-2/60 px-4 py-3.5 md:col-span-3 xl:col-span-1">
+        {/* 已落袋净收益：cash equation + cash ROI */}
+        <div className="flex min-w-0 flex-col rounded-lg border border-line-strong bg-surface-2/60 px-4 py-3 md:col-span-3 xl:col-span-1">
           <KpiLabel
             hint={
               <InfoHint
@@ -93,7 +92,7 @@ export function KpiStrip({ detail }: { detail: AccountDetail }) {
             {formatSignedMoney(s.cashNetCents)}
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-5 text-ink-3">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-5 text-ink-3">
             <span className="whitespace-nowrap">
               到账出金{' '}
               <span className="font-mono text-ink tabular-nums">{formatMoney(paidOut)}</span>
@@ -103,92 +102,58 @@ export function KpiStrip({ detail }: { detail: AccountDetail }) {
               总成本{' '}
               <span className="font-mono text-ink tabular-nums">{formatMoney(totalCosts)}</span>
             </span>
-            <span aria-hidden="true">=</span>
             <span className="whitespace-nowrap">
-              已落袋{' '}
+              <span aria-hidden="true">=</span> 已落袋{' '}
               <span className={cn('font-mono font-medium tabular-nums', pnlTextClass(s.cashNetCents))}>
                 {formatSignedMoney(s.cashNetCents)}
               </span>
             </span>
           </div>
 
-          <div className="mt-auto border-t border-line-subtle pt-2.5">
+          <div className="mt-auto border-t border-line-subtle pt-2">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
               <div className="flex items-baseline gap-1.5">
-                <span className="micro-label">回本进度</span>
-                <span className={cn('font-mono text-sm font-semibold tabular-nums', progressClass)}>
-                  {progressLabel}
+                <span className="inline-flex items-center gap-1">
+                  <span className="text-[11px] leading-4 font-medium tracking-[0.08em] text-ink-3">
+                    ROI
+                  </span>
+                  <InfoHint
+                    label="ROI 说明"
+                    content="已落袋净收益 ÷ 已支付成本；成本为 0 不计算"
+                  />
+                </span>
+                <span
+                  data-testid="roi-value"
+                  aria-label={roiDefined ? `ROI ${roiLabel}` : 'ROI —（暂无成本投入）'}
+                  className={cn(
+                    'font-mono text-2xl leading-7 font-semibold tracking-tight tabular-nums',
+                    roiClass,
+                  )}
+                >
+                  {roiLabel}
                 </span>
               </div>
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[11px] leading-4 text-ink-3">
-                {totalCosts <= 0 ? (
-                  <span className="whitespace-nowrap">
-                    {paidOut > 0 ? '无需回本 · 已到账均为净收益' : '暂无成本投入'}
-                  </span>
-                ) : fullyRecovered ? (
+              <div className="text-[11px] leading-4 text-ink-3">
+                {roiDefined ? (
                   <>
                     <span className="whitespace-nowrap">
-                      已到账{' '}
+                      净收益{' '}
                       <span className="font-mono text-ink-2 tabular-nums">
-                        {formatMoney(paidOut)}
+                        {formatSignedMoney(cashNet)}
                       </span>
-                    </span>
+                    </span>{' '}
                     <span className="whitespace-nowrap">
-                      / 总成本{' '}
+                      ÷ 成本{' '}
                       <span className="font-mono text-ink-2 tabular-nums">
                         {formatMoney(totalCosts)}
                       </span>
-                    </span>
-                    <span className="whitespace-nowrap font-medium text-profit">
-                      已收回全部成本{surplus > 0 ? `，超出 ${formatSignedMoney(surplus)}` : ''}
                     </span>
                   </>
                 ) : (
-                  <>
-                    <span className="whitespace-nowrap">
-                      已到账{' '}
-                      <span className="font-mono text-ink-2 tabular-nums">
-                        {formatMoney(paidOut)}
-                      </span>
-                    </span>
-                    <span className="whitespace-nowrap">
-                      / 总成本{' '}
-                      <span className="font-mono text-ink-2 tabular-nums">
-                        {formatMoney(totalCosts)}
-                      </span>
-                    </span>
-                    <span className="whitespace-nowrap">
-                      还差{' '}
-                      <span className="font-mono text-ink-2 tabular-nums">
-                        {formatMoney(remaining)}
-                      </span>{' '}
-                      回本
-                    </span>
-                  </>
+                  '暂无成本投入，无法计算 ROI'
                 )}
               </div>
             </div>
-            {totalCosts > 0 && (
-              <div
-                className="mt-2"
-                role="progressbar"
-                aria-label="回本进度"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(clampedPct)}
-                aria-valuetext={`已到账 ${formatMoney(paidOut)}，总成本 ${formatMoney(totalCosts)}，回本 ${clampedPct.toFixed(0)}%`}
-              >
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
-                  <div
-                    className={cn(
-                      'h-full rounded-full transition-[width] duration-300',
-                      fullyRecovered ? 'bg-profit' : 'bg-accent',
-                    )}
-                    style={{ width: `${clampedPct}%` }}
-                  />
-                </div>
-              </div>
-            )}
           </div>
         </div>
 

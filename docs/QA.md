@@ -1,53 +1,55 @@
-# PropStats QA & Acceptance Plan — Phase 4 Final Results
+# PropStats QA & Acceptance Plan — Phase 5 Final Results
 
-Owner: **qa-release** track. This file records how to run the QA suite, the Phase 4 final results, coverage of the Oil UI/UX optimization pass (5 lanes) plus the two new features (复制账号, display currency USD⇄CNY), the item-by-item Oil UI/UX checklist, the remaining acceptance matrix, and the Phase 2 finding statuses.
+Owner: **qa-release** track. This file records how to run QA, the Phase 5 final results, coverage of auto FX + cash ROI + the Trading Desk Cockpit dashboard redesign, earlier Phase 4 Oil UI/UX and Phase 3/2 coverage, remaining acceptance matrix, and honest risks/limitations.
 
-> **Phase 4 status (2026-12-21, final QA pass): Oil UI/UX pass verified; all Phase 2 findings F-01…F-09 still resolved; both new features still verified.**
-> - Mock profile `chrome-mock`: **42 passed** (0 failed, 0 skipped, no `test.fail`).
-> - Real backend profile `chrome-http`: **5 passed** against a fresh `propstats-server --db :memory: --reset`, including CNY toggle, zero ticks and mark-paid payout.
-> - Screenshots: **66 captured** (1440: 23 · 1024: 21 · 768: 22), 0 failed, 0 skipped, 0 placeholders, 0 console/page errors, 0 render-error boundaries, no page-level horizontal overflow, no clipped-element probe hits.
-> - Accounting guarantees unchanged: seed demo pre-split `186525` / after-split `167872`; real backend reconciliation in test 5 unchanged (pre 216525 / after 201872 / costs 25000 / cashNet 25000).
-> - Backend untouched; 15 `cargo test` pass per lead (not rerun here).
+> **Phase 5 status (2026-12-21, final QA pass after dashboard v2 + foundation 1024 fixes): auto FX, cash ROI and Trading Desk Cockpit verified.**
+> - Mock profile `chrome-mock`: **51 passed** (0 failed, 0 skipped, no `test.fail`).
+> - Real backend profile `chrome-http`: **5 passed** against a fresh `propstats-server --db :memory: --reset`, including updated dashboard/ROI assertions (API numbers unchanged: seed 186525 / 167872; test 5 roll-up 216525 / 201872 / costs 25000 / cashNet 25000 / ROI +100.0%).
+> - Screenshots: **71 captured** (1440: 28 · 1024: 21 · 768: 22), 0 failed, 0 skipped, 0 placeholders, 0 console/page errors, 0 render-error boundaries, no page-level horizontal overflow, no clipped-element probe hits.
+> - `VITE_FX_AUTO=0` is forced in both Playwright profiles so tests never hit the live FX providers; all deterministic currency tests use default 7.2 and auto-FX tests stub the 3 provider URLs with `page.route` and trigger updates through the UI.
+> - No `src/**` or backend changes made by qa-release. Backend untouched (unit tests 23 passed per lead, including 11 currency + 3 format tests; not rerun here).
 
 ## 1. Files owned by qa-release
 
 | Path | Purpose / test count |
 | --- | --- |
-| `playwright.config.ts` | Chrome channel, mock profile (Vite 5173) + HTTP profile (Vite 5174 with `--bypass-lock` + backend 8787), projects `chrome-mock` / `chrome-http` split by `@http` grep |
-| `tests/helpers.ts` | Boot/wait helpers, mock reset + `mockCall`, UI-first seed, upload via `input[type=file]`, hash navigation, toast dismiss, dialog/panel/select helpers, `openMoreMenu` / `clickMoreAction`, diagnostics collector |
+| `playwright.config.ts` | Chrome channel; mock profile starts its own Vite on 5173 (`strictPort`, `reuseExistingServer: false`) with `VITE_API_MODE=''` and `VITE_FX_AUTO='0'`; HTTP profile starts its own Vite on 5174 (`--bypass-lock`) + backend 8787, also with `VITE_FX_AUTO='0'`; `@http` grep split |
+| `tests/helpers.ts` | Boot/wait helpers, mock reset + `mockCall`, UI-first seed, upload via `input[type=file]`, hash navigation, toast dismiss, dialog/panel/select helpers, `openMoreMenu` / `clickMoreAction`, diagnostics collector, expected numbers |
 | `tests/smoke.spec.ts` | Brand/shell boot, 5 routes + unknown redirect + SPA hash navigation, no console/page errors (8) |
-| `tests/dashboard.spec.ts` | Onboarding → 载入示例数据 → sample totals, chart series switch, cumulative/daily zero ticks + daily extremes, date presets + custom range, unknown-account state (2) |
-| `tests/dashboard-phase4.spec.ts` | **New:** single-firm hides 机构表现 + watchlist full-width, multi-firm restores it; 最近动态 capped 4 + 全部 → `#/cash`; trading panel side-by-side 1024 / stacked 768; removed duplicate payback footnote (1) |
-| `tests/accounts.spec.ts` | Apex 50K row + 5-state status switching & history; firm/plan → `#/accounts?new=1` → cost/manual P&L/pending→paid payout/split effective-dating, daily rows, split history (2) |
-| `tests/accounts-more.spec.ts` | **New:** header 记成本/记出金/记收益 + 更多 menu items, Enter/Space/Arrow/Home/End/Escape/Tab keyboard, focus restore, item actions, quick params `?new=cost\|payout\|pnl\|split`; PnlTab lightweight source tags + no empty 手工收益记录; TradesTab marks only exception rows + footer tally (2) |
-| `tests/payout-flows.spec.ts` | **New:** no auto-fill on cash page + account detail (blank net + disabled save, ratio/diff hidden until net filled), 按估算填入 explicit, custom net $880 on $1,000 → 88% / −$20.00, 标记到账 from pending row/detail tab with toast + KPI/API update, paid edit keeps net, focus restore (3) |
-| `tests/settings-phase4.spec.ts` | **New:** sync/rules grid `items-start` top-aligned, single local-ledger summary line + 打开总览 + summary updates, empty-state secondary seed button, one amber primary per page (2) |
-| `tests/settings-cash.spec.ts` | Firm + plan + inherited/custom accounts, cash ledger costs/refund/firm-level cost/pending/paid payout, neutral summary strip, cash net, edit firm default + explicit sync, split history (1) |
-| `tests/import.spec.ts` | Both samples via real file input: create resolution, net +$1,865.25, commit receipt, post-commit clean workspace, duplicate neutral 无新增记录, rollback/re-importable; Performance-only `needsAccount` → manual assignment → estimated days (2) |
-| `tests/import-phase4.spec.ts` | **New:** rules disclosure collapsed/`aria-expanded`, in-page 新建机构 without leaving `#/import` (files/preview kept, auto-selected, toast, 88% default split), clean post-commit + 继续导入 reset, neutral duplicate state, real blocker 暂不可提交/还需处理 N 项 + mapping unblocks (2) |
-| `tests/shell.spec.ts` | Ctrl+K palette (no `#/` fragments, single Esc hint, no PROPSTATS TERMINAL), quick actions & param clearing, Sheet focus trap, Settings + AccountDetail sheet focus restoration (via 更多 menu), ConfirmDialog, StatusMenu keyboard, Tab focus-visible audit (8) |
-| `tests/copy-account.spec.ts` | **New feature:** 复制账号 from list (inherited 90%, blank custom split) and from detail via 更多 menu (custom 72.5% + notes carry; Escape restores focus); Eval + today; compressed description/hints; zero ledger/trades/imports/aliases; originals unchanged (2) |
-| `tests/currency.spec.ts` | **New feature:** USD default → CNY at 7.2 across dashboard/accounts/detail/cash + `¥0` zero ticks; neutral summary; USD-backed cost input with CNY preview + ledger stays 60000 USD cents; reload persistence; back to USD; rate 7.25 apply/validation/restore; settings panel order copy/order/full-width preview; topbar group at 1440/1024/768 and compact at 600 without overflow (2) |
-| `tests/regression-fixes.spec.ts` | F-01 toast vs Sheet footer at 768; F-04 accounts + daily P&L tables fit at 1024 and card fallback at 768; F-07 condensed KPI cost line single-line + equation; F-08 breadcrumb subtitle responsive; F-09 tonal 记一笔 + single amber primary; Phase 4 detail tabs within first 768 screen (4) |
-| `tests/contrast.spec.ts` | **New:** `--ink-3 #909CAC` ≥ 6:1 on surface-1/2, `.micro-label` ≥ 4.5, small ink-3 on detail ≥ 4.5, placeholder solid ink-3 ≥ 4.5, `--ink-4` never readable text (1) |
-| `tests/http-backend.spec.ts` | `@http` real-server E2E: settings CRUD, import lifecycle (neutral duplicate, clean post-commit) + API totals, seed_demo numbers + CNY/zero ticks, status switch, costs/payout (no auto-fill mark-paid)/manual/split reconciliation, cleanup (5) |
-| `scripts/qa/screenshots.mjs` | Screenshot harness: **66 captures** + `screenshots/report.json` |
+| `tests/dashboard.spec.ts` | **Phase 5 rewrite:** onboarding → seed → Trading Desk Cockpit header, unified hero/cash equation/ROI/P&L ladder (cost-net lines hidden at costs=0), chart series switch + colored legend dots + neutral main value + `$0` tick, Daily P&L Tape 8-row fixed viewport/expand-scroll/aria breakdown/zero-axis bars, date presets + custom validation, recent activity, unknown-account not-found (2) |
+| `tests/dashboard-phase4.spec.ts` | **Phase 5 rewrite (cockpit layout):** hero with cash flows (+$726 / ROI +417.2% / cost-net lines), default 现金累计 curve, chart+Tape and accounts+activity side-by-side at 1440/1024 (bottom-aligned cards, 8-row Tape 336px viewport), stacked at 768, no overflow, headers/subtitles not clipped at 1024/768, CNY hero net/ROI single-line at 768/1024/1440; single vs multi-firm strip (ROI, neutral ink dot, unified 分成前 → 分成后), activity cap 4 + 全部 → `#/cash` (2) |
+| `tests/currency.spec.ts` | **Phase 5 expanded (6):** default USD → CNY 7.2 across dashboard/accounts/detail/cash + `¥0` zero tick + neutral summary + USD-backed cost input + persistence + back to USD; settings panel auto/manual badges, default hint, 7.25 manual apply/Enter/validation, draft preview/persistence, topbar 1440/1024/768/600; route-stubbed auto FX primary success (6.708389 → 67084 / 6.7084; dashboard ¥12,512.84 / ¥11,261.53 / balance ¥347,932.84; $100 cost → +¥670.84; source notes; once-per-day fresh skip; dirty draft preserved); primary failure → jsDelivr fallback (6.7123) → ECB·Frankfurter third fallback (6.7); all-provider failure (keeps 7.2/default, gentle error, rateFetchedOn today + no auto retry, source/error notes); manual override pause + restore auto success/failure (failure keeps 7.25, switches auto + warning) |
+| `tests/roi.spec.ts` | **New (4):** static src scan + rendered routes contain no `回本`; header subtitle/command palette mention 现金 ROI; dashboard ROI states — / 0.0% / +300.0% emerald + firm strip +300.0% / — / −40.0% coral; account detail KPI ROI — / −100.0% / 0.0% / +50.0% / −25.0% / +113.9% unclamped with colors, captions and aria labels |
+| `tests/import.spec.ts` | Both samples via real file input: preview create, commit receipt, clean post-commit workspace, duplicate neutral 无新增记录, rollback/re-import, Dashboard numbers; Performance-only needsAccount → manual assignment → estimated days + **Tape estimated markers/hints** (2) |
+| `tests/import-phase4.spec.ts` | Rules disclosure `import-rules`, in-page 新建机构 (files/preview kept, auto-select, 88% split), clean post-commit + 继续导入, neutral duplicates, real blocker `暂不可提交/还需处理 N 项` + mapping unblocks; dashboard import reflects Atlas 50K (2) |
+| `tests/payout-flows.spec.ts` | No auto-fill new/pending→paid on cash + detail, 按估算填入, custom net $880 on $1,000 → 88% / −$20.00, 标记到账 toast + KPI/API update, paid edit keeps net, focus restore (3) |
+| `tests/accounts.spec.ts` | Apex status switching/history; firm/plan → account → cost/manual P&L/pending→paid payout/split effective-dating (2) |
+| `tests/accounts-more.spec.ts` | 更多 overflow menu keyboard/focus/items, quick params, PnlTab lightweight source tags/no empty manual panel, TradesTab exception-only markers (2) |
+| `tests/copy-account.spec.ts` | 复制账号 from list + detail (inherited/custom split, Eval+today, compressed copy, zero ledger, Escape focus restore, originals untouched) (2) |
+| `tests/shell.spec.ts` | Palette cleanup/keyboard/focus, quick actions, sheet focus trap/restore, ConfirmDialog, StatusMenu keyboard, Tab focus-visible audit; foundation 1024 local-ledger chip + search placeholder remain stable (8) |
+| `tests/regression-fixes.spec.ts` | F-01 toast vs sheet footer; F-04 accounts/daily tables at 1024 + cards at 768; F-07/F-08/F-09 condensed KPI (ROI replaces old payback block), breadcrumb, 768 first-screen tabs, one amber primary (4) |
+| `tests/settings-phase4.spec.ts` | Settings `items-start` sync/rules grid, single local-ledger summary line, 打开总览, one amber primary, empty-state CTA hierarchy; back-to-dashboard heading `交易台总览` (2) |
+| `tests/settings-cash.spec.ts` | Firm/plan/cost/refund/payout/cash net/sync defaults/split history (1) |
+| `tests/contrast.spec.ts` | `--ink-3 #909CAC` ≥6:1, micro-labels ≥4.5, detail small ink-3 ≥4.5, solid ink-3 placeholders, `--ink-4` never readable text (1) |
+| `tests/http-backend.spec.ts` | `@http` real-server E2E: settings CRUD; import lifecycle + API totals; seed_demo numbers + CNY toggle/zero tick/ROI —; status switch; costs/payout (no auto-fill mark-paid)/manual/split + ROI +100.0% reconciliation; cleanup (5) |
+| `scripts/qa/screenshots.mjs` | Screenshot harness: **71 captures** + `screenshots/report.json`; FX route stubs for auto/manual/error states; ROI none / multi-firm +300% states |
 | `screenshots/**` | Generated captures (gitignored, local evidence) |
 
 ## 2. How to run
 
-### 2.1 Mock profile (default; no backend)
+### 2.1 Mock profile (default; no backend, no live FX)
 
 ```bash
 npx playwright test --project=chrome-mock
 # single file:
-npx playwright test tests/payout-flows.spec.ts --project=chrome-mock
+npx playwright test tests/currency.spec.ts --project=chrome-mock
 # HTML report: playwright-report/index.html (failure traces/screenshots in test-results/)
 ```
 
-- `webServer`: `npm run dev -- --host 127.0.0.1 --port 5173` with `VITE_API_MODE` forced empty; `reuseExistingServer: true`, timeout 120 s; 4 workers.
-- `channel: 'chrome'`, headless, viewport 1440×900, locale `zh-CN`, trace on-first-retry, screenshot only-on-failure.
-- Each test runs in its own browser context (fresh `localStorage`, so mock state and currency preference start clean). `resetMockState(page)` calls `window.__propstatsMock.reset()` (fallback: Vite-served `/src/lib/mock.ts`), clears `propstats.mock.v1`, reloads. `mockCall(page, command, args)` dispatches dev mock commands directly for arranging/verifying data.
+- Playwright starts its own Vite dev server on `127.0.0.1:5173` with `--strictPort`; `reuseExistingServer: false`; env forces `VITE_API_MODE=''` and `VITE_FX_AUTO='0'`.
+- 4 workers; each test has a fresh browser context (clean `localStorage`). `resetMockState` clears `propstats.mock.v1`.
+- Because `VITE_FX_AUTO=0`, `App.tsx`'s mount/hourly/focus `ensureDailyFxRate()` never performs a background fetch in tests. Currency tests that need network behavior install `page.route` stubs for ExchangeRate-API, jsDelivr currency-api and Frankfurter, then click `立即更新` / `恢复自动汇率` / `应用汇率`.
+- FX fallback/failure stubs return HTTP 200 with invalid payloads (so Chrome logs no network console errors); HTTP-error/timeout branches are covered by the Vitest unit tests (23 total).
 
 ### 2.2 HTTP profile (real backend, serial, single worker)
 
@@ -58,89 +60,109 @@ PW_API_MODE=http npx playwright test --project=chrome-http
 set PW_API_MODE=http&& npx playwright test --project=chrome-http
 ```
 
-- Playwright starts `cargo run -p propstats-server -- --port 8787 --db :memory: --reset` (readiness `GET /healthz`, 180 s) unless `PW_SKIP_BACKEND=1`; override with `PW_BACKEND_CMD` / `PW_BACKEND_URL`.
-- Vite starts on its own port **5174** with `VITE_API_MODE=http` and `--bypass-lock`; `reuseExistingServer: false` (never collides with a mock dev server on 5173). Override app URL with `PW_BASE_URL`.
-- `@http` tests run only in this profile, serially against one fresh `:memory:` DB, cleaning up via the API after each test (order: settings CRUD → import lifecycle → seed_demo (+CNY/zero ticks) → status switch → ledger/split reconciliation). UI requests go through the Vite `/api` proxy; direct API assertions use the same proxy via `request.post('/api/:command')`.
+- Starts `cargo run -p propstats-server -- --port 8787 --db :memory: --reset` (fresh DB) unless `PW_SKIP_BACKEND=1`.
+- Starts its own Vite on port **5174** (`--bypass-lock`, `VITE_API_MODE=http`, `VITE_FX_AUTO=0`); `reuseExistingServer: false`.
+- `@http` tests run serially against the fresh in-memory DB, cleaning up via API after each test (order: settings CRUD → import lifecycle → seed_demo + CNY/zero-tick/ROI → status switch → ledger/split/ROI reconciliation). Direct API assertions go through the Vite `/api` proxy.
 
 ### 2.3 Screenshots
 
 ```bash
-npm run dev -- --host 127.0.0.1          # terminal 1 (mock mode)
-node scripts/qa/screenshots.mjs          # terminal 2
+# terminal 1 (mock mode; deterministic default before UI-triggered stubs):
+set VITE_FX_AUTO=0&& npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+# terminal 2:
+node scripts/qa/screenshots.mjs
 ```
 
-- Resets mock → clicks **载入示例数据** through the real UI → reads the account id → adds cost(s) + paid payout + pending payout through the dev mock module so cash/dashboard/detail captures are populated.
-- Base routes (each width): `dashboard.png`, `accounts.png` (cards at 768), `account-detail.png` (P&L cards at 768, table at 1024/1440), `cash.png`, `import.png`, `settings.png`.
-- Extra states (each width): `cash-sheet-cost.png`, `cash-sheet-payout.png`, **`cash-sheet-payout-paid.png`** (已到账 blank net + disabled save + 按估算填入), `account-detail-split.png`, `account-detail-cash.png`, **`account-detail-more.png`** (更多 menu), `copy-account-sheet.png`, `command-palette.png`, `accounts-status-menu.png`, `settings-sync-sheet.png`, `settings-currency.png` (CNY), `dashboard-cny.png`, `import-preview.png`, `import-receipt.png`, `import-duplicates.png`; plus **`1440/import-rules-expanded.png`**, **`1440/import-new-firm-sheet.png`** (in-page firm creation) and **`768/toast-sheet.png`** (top-center toast + open 新建账号 sheet).
-- `screenshots/report.json`: per-capture `h1` / placeholder / `errorBoundary` / `overflowX` / `overflowOffenders` (non-scroller elements past the viewport) / `dialogOpen`, plus `consoleErrors`, `benignConsole`, `pageErrors`, `failedCaptures`, `skipped`.
-- Env: `QA_BASE_URL`, `QA_API_MODE=mock|http`, `QA_OUT_DIR`. Full-page captures scroll to top first; sheets/palette/menus are viewport-sized; toasts are dismissed before captures except `toast-sheet.png`.
+- Starts from the mock UI (`载入示例数据`), adds demo cost/payout activity for populated cash/dashboard/detail captures, then cycles 1440/1024/768.
+- Base routes (each width): `dashboard.png`, `accounts.png`, `account-detail.png`, `cash.png`, `import.png`, `settings.png`.
+- Extra states (each width): `cash-sheet-cost.png`, `cash-sheet-payout.png`, `cash-sheet-payout-paid.png`, `account-detail-split.png`, `account-detail-cash.png`, `account-detail-more.png`, `copy-account-sheet.png`, `command-palette.png`, `accounts-status-menu.png`, `settings-sync-sheet.png`, **`settings-currency.png` (auto FX 6.7084)**, **`dashboard-cny.png` (auto FX 6.7084)**, `import-preview.png`, `import-receipt.png` (clean workspace), `import-duplicates.png` (neutral).
+- Extra 1440 states: **`settings-fx-manual.png`** (7.25 paused auto), **`dashboard-cny-manual.png`**, **`settings-fx-error.png`** (restore failure warning), **`import-rules-expanded.png`**, **`import-new-firm-sheet.png`**, **`dashboard-roi-none.png`** (ROI —, hidden cost-net lines), **`dashboard-multi-firm-roi.png`** (ROI +300.0% + 2-firm strip); plus 768 `toast-sheet.png` (F-01).
+- `screenshots/report.json`: per-capture `h1` / placeholder / `errorBoundary` / `overflowX` / `overflowOffenders` / `dialogOpen`, plus `consoleErrors`, `benignConsole`, `pageErrors`, `failedCaptures`, `skipped`.
+- Env: `QA_BASE_URL`, `QA_API_MODE=mock|http`, `QA_OUT_DIR`.
 
-## 3. Final results (Phase 4)
+## 3. Final results (Phase 5)
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Mock profile | `npx playwright test --project=chrome-mock` | **42 passed** in ~35 s (8 smoke + 2 dashboard + 1 dashboard-phase4 + 2 accounts + 2 accounts-more + 1 settings-cash + 2 import + 2 import-phase4 + 8 shell + 2 copy-account + 2 currency + 4 regression-fixes + 3 payout-flows + 1 contrast + 2 settings-phase4), 0 failed, 0 skipped |
-| Real backend | `set PW_API_MODE=http&& npx playwright test --project=chrome-http` | **5 passed** in ~37 s, fresh `:memory:` DB |
-| Screenshots | `node scripts/qa/screenshots.mjs` | **66 captured** (23/21/22), 0 failed, 0 skipped, 0 placeholders, 0 console/page errors, 0 error boundaries, 0 overflow/offender hits |
+| Mock profile | `npx playwright test --project=chrome-mock` | **51 passed** in ~52 s (8 smoke + 2 dashboard + 2 dashboard-phase4 + 2 accounts + 2 accounts-more + 1 settings-cash + 2 import + 2 import-phase4 + 8 shell + 2 copy-account + 6 currency + 4 regression-fixes + 3 payout-flows + 1 contrast + 2 settings-phase4 + 4 roi = 51), 0 failed, 0 skipped |
+| Real backend | `set PW_API_MODE=http&& npx playwright test --project=chrome-http` | **5 passed** in ~35 s, fresh `:memory:` DB |
+| Screenshots | `node scripts/qa/screenshots.mjs` | **71 captured** (28/21/22), 0 failed, 0 skipped, 0 placeholders, 0 console/page errors, 0 error boundaries, 0 overflow/offender hits |
 
-### 3.1 Phase 4 Oil UI/UX coverage summary
+### 3.1 Phase 5 coverage summary
 
-- **Shell/global:** palette fragments/hints/branding cleaned; currency switch group at ≥640 (1440/1024/768) and compact below 640 (asserted at 600); contrast tokens + sampled ratios automated; placeholders solid ink-3; one amber primary per page.
-- **Dashboard:** single-firm layout (机构表现 hidden, watchlist full row) / multi-firm restore; 最近动态 4-item cap + 全部 link; trading panel side-by-side at 1024 / stacked 768; daily ticks/extremes and currency-aware `$0`/`¥0` zero ticks; old payback footnote removed.
-- **Accounts/detail:** 更多 overflow menu with full keyboard/focus behavior + quick params; compressed 复制账号 sheet; condensed KPI; lightweight source tags/no empty manual panel; exception-only TradesTab; 768 first-screen tabs; no-auto-fill payout flow + 标记到账 with toast/KPI/API reconciliation; focus restoration.
-- **Cash:** neutral summary strip (only net signed/colored); signed ledger rows with `data-row-status`; pending 标记到账 in table/cards; payout sheet 申请金额 label, no auto-fill, ratio/diff only after net filled, 按估算填入, paid edit keeps net, focus restore.
-- **Import:** collapsed rules disclosure; in-page 新建机构 preserving workspace + auto-select + 88% default split; clean post-commit + 继续导入; neutral duplicate state; real blockers preserved with mapping unblock.
-- **Settings:** currency panel order/deduped copy/full-width preview; `items-start` sync/rules grid; single local-ledger summary line; empty-state secondary seed CTA; 打开总览.
-- **New features:** 复制账号 (list + 更多 menu detail paths, custom/inherited split, Eval+today, zero ledger, originals untouched); USD⇄CNY (display-only conversion, USD-backed inputs, persistence, rate validation/restore, responsive toggle, currency-aware zero ticks, HTTP parity).
+- **Auto FX (key-less, 3 providers, deterministic test env):**
+  - Provider order ExchangeRate-API → Currency API · jsDelivr → ECB · Frankfurter; rates stored as `cnyRateX10000`; primary payload `CNY: 6.708389` → `67084` → displayed `1 USD = 6.7084 CNY` (trailing zeros trimmed; `7.2` / `7.25` / `6.7`).
+  - Settings panel states: auto badge `自动更新 · 每日一次`, manual badge `手动汇率 · 已暂停自动更新`, default hint, `fx-current-rate`, `fx-source-label`, `fx-fetched-at`, `fx-rate-error`; buttons `立即更新` / `应用汇率` / `恢复自动汇率`; old `恢复默认 7.2` removed.
+  - Success/fallback/failure: primary success toast `汇率已更新为 1 USD = 6.7084 CNY（ExchangeRate-API · 2026-12-21）`; primary invalid → jsDelivr `1 USD = 6.7123 CNY（Currency API · jsDelivr · 2026-12-20）` without error block; primary + jsDelivr invalid → Frankfurter `1 USD = 6.7 CNY（ECB · Frankfurter · 2026-12-19）`; all three invalid → keeps last/default 7.2, shows gentle inline error + `尚未成功获取，当前为默认备用汇率 7.2，可点击「立即更新」重试。`, stores `rateFetchedOn` today and `rateError`, blocks non-forced retry (`refreshDailyFxRate({force:false})` → `skipped: true, reason: 'fresh'`, no extra request), persists across reload.
+  - Manual override: apply 7.25 via button / Enter 7.3; validation 0.1 / abc / empty rejected with Chinese errors and no rate change; manual draft preview `按输入中的汇率 7.5 预览` not overwritten while dirty even after an auto refresh; manual mode pauses network calls (`立即更新` hidden, `恢复自动汇率` shown); persists across reload; switching currency code USD↔CNY preserves manual mode/rate.
+  - Restore auto: success fetches primary 6.7084 with toast `已恢复自动汇率 1 USD = 6.7084 CNY（ExchangeRate-API · 2026-12-21）`; failure keeps last manual value 7.25, switches to auto mode (`自动更新 · 每日一次`) with warning error block `当前沿用上次汇率 1 USD = 7.25 CNY…`, source label stays `手动设置` until next successful auto fetch (observation D-8).
+  - Converted amounts: at 6.7084 dashboard 186525 → **+¥12,512.84**, after-split 167872 → **+¥11,261.53**, balance 5186525 → **¥347,932.84**; $100 cost preview **+¥670.84** stored as 10000 USD cents; at 7.2 default dashboard +¥13,429.80 / +¥12,086.78 / ¥373,429.80; at 7.25 dashboard +¥13,523.06 / +¥12,170.72 / ¥376,023.06; at 6.7 fallback +¥12,497.18 / +¥11,247.42.
+  - Source notes: topbar group title/aria description `1 USD = X CNY（source）· 仅折算显示，账本与录入仍以 USD 记账` with `· 自动更新失败` suffix on auto error; cash summary note `显示货币 CNY · 1 USD = X CNY（source） · 账本以 USD 记账` with `· 自动更新失败，沿用当前汇率` on error; dashboard meta `显示 CNY · 1 USD = X CNY · source · 账本以 USD 记账`; zero tick `¥0`/`$0` on cumulative chart; dashboard/cash/cost ledger stay USD-backed.
+- **Cash ROI replaces 回本:**
+  - `src/**` contains zero `回本` (static scan); all rendered routes contain no `回本`; dashboard header subtitle and CommandPalette description mention `现金 ROI`.
+  - ROI = 已落袋净收益 ÷ 已支付成本; unclamped; `—` when costs ≤ 0 with caption `暂无成本投入，无法计算 ROI`; `0.0%` when net zero with positive costs; explicit `+`/`−` signs otherwise.
+  - Dashboard hero `cash-roi` verified: `—` (no costs), `0.0%` (cost $720 = paid $720, neutral `text-ink-2`), `+300.0%` (cost $500 / paid $2,000, emerald, caption `净收益 +$1,500.00 ÷ 成本 $500.00`), `−40.0%` (cost $500 / paid $300, coral), `+417.2%` (demo cost $174 / paid $900). Multi-firm strip shows per-firm ROI (+300.0% / —).
+  - Account detail `roi-value` verified: `—` (`aria-label="ROI —（暂无成本投入）"`, caption `暂无成本投入，无法计算 ROI`, `text-ink-3`), `−100.0%` (cost $100, no payout, coral), `0.0%` (paid $100, neutral `text-ink`), `+50.0%` (cost $400/paid $600, emerald), `−25.0%` (cost $800/paid $600, coral), `+113.9%` unclamped (cost $1,000/paid $2,139, emerald, aria `ROI +113.9%`), captions `净收益 ±$X ÷ 成本 $Y`; real backend test 5 verifies +100.0% on real data.
+- **Trading Desk Cockpit dashboard:**
+  - Header: eyebrow `TRADING DESK · OVERVIEW`, h1 `交易台总览`, meta `金额单位 USD · 账号与动态不随区间变化` (CNY meta includes rate/source), inline marketing subtitle removed.
+  - Unified hero (`section[aria-label="对账单：现金与交易业绩"]`): 已落袋净收益 + ROI + inline InfoHint, cash equation `实际到账 − 已支付成本 = 已落袋`, three cash cells (实际到账出金 / 已支付成本 / 在途出金), P&L ladder (平仓盈亏 / 佣金 / 其他调整 / 手工收益 → 分成前交易净盈亏 → 分成影响 → 分成后交易净收益), cost-net lines only when total costs > 0 (`分成前净收益（扣成本）` / `分成后净收益（扣成本）` hidden at 0), trading-day stats aria-label `交易天数 11，盈利天数 7，亏损天数 4`.
+  - Date range: inline chips 全部/本月/今年/近30天/自定义; custom from/to validation (`开始日期不能晚于结束日期，当前仍显示上一次有效区间。`), restricted 2026-12-02..04 → pre +$1,588.72 / post +$1,429.85 / 3 交易日 / 3 Tape rows; accounts & activity unaffected by range.
+  - Cumulative chart: series switch with colored legend dots (cash `rgb(230,180,92)` amber, pre `rgb(127,180,255)` blue, post `rgb(143,211,208)` teal); neutral ink main value with `累计为正/负` badge; defaults to post when no cash flow activity, cash when cash flows exist; no duplicate visible `区间变动` block; `期末累计 · …` labels + chart aria summary; `$0`/`¥0` axis tick.
+  - Daily P&L Tape: subtitle `按交易日倒序` (no `发散条以零轴为中心`); 11 days / 7 wins / 4 losses; max-profit day 12/03 +$537.80 / max-loss day 12/11 −$490.27; default 8 rows (newest first, 42px row, 336px viewport); row `title`/`aria-label` full breakdown; `流水`/`手工`/`估算` markers; zero-axis diverging bars (profit green / loss coral); expand button `展开全部 11 天` with `aria-expanded`/`aria-controls` → all 11 rows in same fixed 336px viewport (`overflow-y:auto`, scrollHeight > clientHeight, scroll rail visible, footer outside viewport never covers rows, scroll to bottom reaches 12/02 intact), button changes to `只看最近 8 天`, hint `滚动查看全部 11 天`; collapse returns to 8 rows. Performance-only import shows `估算` marker on estimated rows + header `含估算日：…（展开查看/滚动查看）`.
+  - Accounts & firms panel: single firm → no 机构摘要 strip, account link shows status/split/firm/type/已落袋/分成前→分成后/balance; multi-firm → compact `机构摘要 · N 家` strip with neutral `bg-ink-3` dot, per-firm 4 aligned rows (已落袋净收益 / 成本 / ROI / 分成前 → 分成后), no old `机构表现` heading; `全部账号` → `#/accounts`.
+  - Recent activity: subtitle `最新 4 条 · 不随区间变化`, vertical list capped at 4 with first `<time>` rows, oldest dropped, `全部` header link + `资金流水` footer link → `#/cash`, full title wraps (no truncate), header/subtitle not clipped at 1024/768 (recent activity panel measured with `scrollWidth <= clientWidth`).
+  - Layout/responsive verified: at 1440 and 1024 chart+Tape row and accounts+activity row sit side-by-side with equal card bottoms (1440 chart/Tape 571px group observed); at 768 stacked single-column; no horizontal overflow; page-height bounds 1440 1250–1800, 1024 1350–2100, 768 2200–3200; CNY hero net/ROI single-line at 768/1024/1440 (no orphan wrap).
+  - Foundation 1024 fixes re-verified: sidebar local-ledger chip is a focusable `本地账本 · 自动保存` control (also tooltip), topbar search placeholder shows `搜索页面` below 1280 and `搜索页面…` at 1440; shell focus/tab tests still pass.
+- **Onboarding/empty/error states:** onboarding empty state preserved (h1 `交易台总览`, seed button, `已落袋净收益 = 实际到账出金 − 已支付成本`, create/import actions, no fake `cash-net`); unknown account detail id shows not-found + back link; loading skeletons/error components remain in DashboardStates (forced error state not automated, see §3.3).
 
-### 3.2 Earlier Phase 3/2 coverage still green
+### 3.2 Earlier Phase 2/3/4 coverage still green
 
-All Phase 2/3 assertions remain in place and pass: onboarding/totals/date presets/chart series; status switching through all five states with history; cost/manual P&L/pending→paid payout/split effective-dating; settings sync-defaults (update non-custom, skip custom); import preview/commit/receipt/duplicate/rollback/re-import + Performance-only needsAccount → manual assignment; HTTP settings CRUD, import lifecycle + API totals (net 186525, 11 days, balance 5186525), status switch, ledger/split reconciliation (API summary pre 30000 / after 34000 / costs 25000 / cashNet 25000; dashboard roll-up 216525 / 201872); F-01/F-02/F-03/F-04/F-05/F-06/F-07/F-08/F-09 all still resolved.
+All Phase 2/3/4 assertions remain in place and pass: onboarding/totals/date presets/chart series; status switching all five states + history; cost/manual P&L/pending→paid payout/split effective-dating; settings sync-defaults (update non-custom, skip custom); import preview/commit/receipt/duplicate/rollback/re-import + in-page firm + neutral duplicates + real blocker mapping + Performance-only estimated days; HTTP settings CRUD, import lifecycle + API totals (186525 / 167872, 11 days, balance 5186525), status switch, ledger/split reconciliation; F-01…F-09 resolved; Oil UI/UX Phase 4 checklist still all **Verified** except O-04 contrast **Partially verified** (sampled pages only); copy-account, no-auto-fill payout/标记到账, 更多 menu, settings layout and contrast tests remain green.
 
 ### 3.3 Not automated / manual-only
 
-- Browser-only verification: no Tauri desktop build/installer smoke in this pass.
-- Cancelled payout UI flow, cost/payout delete + undo UI, non-continuous balance-chain warning in UI, skip/existing external-account resolution via UI, forced error+retry state, `prefers-reduced-motion`, measured contrast for every page/state (only dashboard micro-labels, detail small muted text, new-account placeholder and tokens are measured automatically), 390 px layout, long-name/large-number stress.
-- 复制账号 is covered in the mock profile only; the HTTP profile covers normal account creation (`create_account`) which the copy sheet calls.
+- **Live FX network / scheduler:** tests never call the real providers (`VITE_FX_AUTO=0` + route stubs). `App.tsx` mount/focus/hourly auto-refresh wiring is validated by unit/integration tests and code inspection; the daily cache skip is asserted via `refreshDailyFxRate({force:false})` returning `reason:'fresh'` with zero requests, and `VITE_FX_AUTO=0` is asserted to produce zero mount/focus calls on settings. Real provider availability/CORS/JSON formats should be spot-checked manually when network permits (providers can be slow/blocked depending on network; docs/QA notes real `ExchangeRate-API` returned ~6.7 CNY/USD vs 7.2 fallback during implementation).
+- **Browser-only:** no Tauri desktop build/installer smoke; no live FX websocket/other currencies/non-USD base (out of scope by design).
+- **Other manual/partial areas:** cancelled payout UI flow, cost/payout delete + undo UI, non-continuous balance-chain warning in UI, skip/existing external-account resolution via UI, forced dashboard error+retry state, `prefers-reduced-motion`, exhaustive contrast every page/state (sampled dashboard micro-labels/detail/placeholder), 390 px layout, long-name/large-number stress, cancelled/delete flows, 复制账号 in HTTP mode (mock-only; backend account creation covered by HTTP test 5).
+- **Test-environment caveats:** FX failure tests use invalid 200 payloads to keep console clean; HTTP/timeout branches of provider fetching are unit-tested. Screenshots start the mock server with `VITE_FX_AUTO=0` and stub providers to show the auto-fetched 6.7084 state.
 
 ## 4. Findings & observations
 
-### 4.1 Phase 2 findings — resolution status
+### 4.1 Phase 2 findings — resolution status (unchanged)
 
-| ID | Finding | Owner (Phase 2) | Status | Evidence |
-| --- | --- | --- | --- | --- |
-| F-01 | Toast stack covered Sheet footer buttons | foundation-shell | **Resolved** | Toast container `fixed top-[68px] left-1/2 -translate-x-1/2 z-[100]`; `regression-fixes` F-01 test; `screenshots/768/toast-sheet.png` |
-| F-02 | StatusMenu never moved keyboard focus into the menu | accounts-flow | **Resolved** | `shell.spec.ts` StatusMenu test (Arrow/Escape/Tab) |
-| F-03 | AccountDetail sheets lost focus to `<body>` on close | accounts-flow / foundation-shell | **Resolved** | `shell.spec.ts` (via 更多 menu), `accounts-more.spec.ts`, `payout-flows.spec.ts` cash + detail focus restore |
-| F-04 | Wide tables clipped at 1024/768 without scroll affordance | accounts-flow | **Resolved** | `regression-fixes` F-04 tests at 1024/768; screenshots |
-| F-05 | Mock kept +$1,865.25 on rolled-back import activity | Lead (mock.ts) | **Resolved** | `import.spec.ts`, `dashboard.spec.ts`, HTTP test 2 |
-| F-06 | Duplicate preview showed zeroed reconciliation grid | import-wizard | **Resolved** | Zero-new card explicit `新增行汇总` state; `import.spec.ts`, `import-phase4.spec.ts` |
-| F-07 | KPI sub-line wrapped lone "$174.00" | accounts-flow | **Resolved** | `regression-fixes` F-07 asserts single-line rects + condensed KPI equation |
-| F-08 | 768 account-detail breadcrumb double-truncated | foundation-shell | **Resolved** | `regression-fixes` F-08 + `768/account-detail.png` |
-| F-09 | Competing amber primary actions | foundation-shell / cash-settings | **Resolved** | `regression-fixes` F-09 + `settings-phase4.spec.ts` (exactly one amber primary on seeded/empty settings) |
+| ID | Finding | Status | Evidence |
+| --- | --- | --- | --- |
+| F-01 | Toast covered Sheet footer | **Resolved** | `regression-fixes` F-01; `768/toast-sheet.png` |
+| F-02 | StatusMenu keyboard focus broken | **Resolved** | `shell.spec.ts` StatusMenu test |
+| F-03 | AccountDetail sheets lost focus on close | **Resolved** | `shell`, `accounts-more`, `payout-flows` focus restore checks |
+| F-04 | Wide tables clipped at 1024/768 | **Resolved** | `regression-fixes` F-04 at 1024/768 |
+| F-05 | Mock kept +$1,865.25 on rolled-back import | **Resolved** | `import`, `dashboard`, HTTP test 2 |
+| F-06 | Duplicate preview showed zeroed reconciliation grid | **Resolved** | `import`, `import-phase4` zero-new cards + neutral state |
+| F-07 | KPI sub-line wrapped lone "$174.00" | **Resolved** | `regression-fixes` F-07 + Phase 5 KPI ROI checks |
+| F-08 | 768 account-detail breadcrumb truncated | **Resolved** | `regression-fixes` F-08 |
+| F-09 | Competing amber primaries | **Resolved** | `regression-fixes` F-09; `settings-phase4` seeded/empty one-amber checks |
 
-### 4.2 Phase 4 implementation discrepancies / observations (non-blocking)
+### 4.2 Phase 5 observations / non-blocking discrepancies
 
-- **D-1 Mark-paid sheet title differs by entry point (intended per implementation):** on the cash page a pending payout opened via row `标记到账` keeps title `编辑出金` with description "将这笔待处理出金标记为已到账" and submit `保存修改`; on account detail the same action opens title `标记到账` with submit `标记到账`. Both enforce blank actual net + disabled save until a valid net is entered. Tests assert each actual copy. If a single title is desired, it is a copy-only change in `src/features/cash/PayoutSheet.tsx`.
-- **D-2 Duplicate-only vs real blocker copy:** duplicate re-upload is now neutral (`无新增记录`, no `暂不可提交`/`待处理`/`还需处理`, no `阻止提交的原因` list, disabled `确认导入`), while real blockers keep `暂不可提交 · N 项待处理` + `还需处理 N 项才能提交` + list. With an unknown Cash Change Type row added to an already-imported file, the preview reports **2** blockers (unknown type mapping + no importable new records) until the type is mapped; after mapping the new row imports and all blockers clear. Test documents the actual 2-item state.
-- **D-3 Currency switch breakpoint:** Phase 4 shows the full `显示货币` group at ≥640 px (including 768) and the compact `切换显示货币，当前 X` button only <640 px (asserted at 600). This intentionally supersedes the Phase 3 note that had the compact control at 768.
-- **D-4 Actual net field display:** in the paid payout sheet the empty net input visually shows the money field's `0.00` placeholder while its programmatic value is empty and save is disabled; tests assert `toHaveValue('')` + disabled save.
-- **D-5 Focus restore from 更多 menu items:** `MoreActionsMenu` refocuses the `更多` trigger before opening a sheet/dialog, so closing that sheet/dialog returns focus to the `更多` button (not the menu item). Consistent across edit/split/delete/copy; tests assert this.
-- **D-6 Settings local ledger:** the old 7 metric tiles are replaced by a single summary line; the `打开总览` shortcut remains in the panel header when data exists and is hidden when empty. Empty-state local-ledger `载入示例数据` is secondary while the top empty-ledger panel keeps the single amber primary.
-- **D-7 Phase 3 observations still true:** O-1 rate formatting trims trailing zeros (`7.2`/`7.25`); O-2 cost sheet preview shows `+¥4,320.00` while summary/ledger show outflow `−`; O-4 768 dashboard watchlist uses compact table. The stray root file `0})` was removed earlier by lead.
+- **D-8 Restore-auto failure leaves `rateSource: manual` while `rateMode` is `auto`:** after a failed `恢复自动汇率`, the last manual rate is kept (e.g. 7.25), badge switches to `自动更新 · 每日一次` with a visible error warning, and `fx-source-label` still reads `来源：手动设置` until the next successful auto fetch. This matches "failure keeps value and switches auto with warning" but is a slightly odd intermediate state; tested as-is.
+- **D-9 `VITE_FX_AUTO=0` only affects `ensureDailyFxRate`:** in normal dev/prod builds without the flag, mount/focus/hourly refresh is active and shows default 7.2 only until first success; with all providers failing the first time it keeps 7.2 and writes `rateFetchedOn` today to prevent repeated auto retries. Playwright sets the flag for determinism; unit tests cover scheduler/cache logic.
+- **D-10 Provider labels/dates:** ExchangeRate-API date comes from `time_last_update_utc` normalized to UTC date; jsDelivr date from payload `date`; Frankfurter date from payload `date`. In CNY dashboard meta, source text can contain internal `·` separators (`Currency API · jsDelivr · 2026-12-20`), making the meta line long at 1024/768; it wraps without overflow in captures. Rate formatting trims zeros (`6.7`, `7.2`, `6.7084`).
+- **D-11 ROI color semantics:** dashboard hero uses `text-ink-2` for undefined/zero ROI, `text-profit`/`text-loss` for non-zero; account detail uses `text-ink-3` for undefined, `text-ink` for zero, emerald/coral for positive/negative. ROI is unclamped (demo data +417.2%, synthetic +300.0% / +113.9% verified); costs non-positive yields `—` with caption.
+- **D-12 Dashboard rework adjustments (final v2):** header inline subtitle and Tape `发散条以零轴为中心` subtitle removed; Tape subtitle is `按交易日倒序`; chart header duplicate `区间变动` removed (aria summary still mentions it for screen readers); `分成前/后净收益（扣成本）` lines only when costs > 0; estimated-row markers/hints added; recent activity subtitle shortened to `最新 4 条 · 不随区间变化` with wrapping titles; foundation 1024 sidebar chip/search placeholder updated. Tests assert final DOM/copy.
+- **D-13 Phase 4 observations still true:** cash mark-paid sheet title `编辑出金` vs detail `标记到账`; duplicate unknown-type seeded case reports 2 blockers until mapping; currency group breakpoint ≥640/compact <640; payout paid-net field shows `0.00` placeholder while value is empty; 更多 menu refocuses trigger before sheet; settings local ledger summary line replaced tiles; O-1 rate trim / O-2 cost preview sign / O-4 768 dashboard watchlist compact.
 
-## 5. Screenshot review summary (Phase 4)
+## 5. Screenshot review summary (Phase 5)
 
-- **Set:** 66 captures in `screenshots/{1440,1024,768}/`; `screenshots/report.json` is clean: 0 console errors, 0 page errors, 0 error boundaries, 0 placeholders, `overflowX: false` and empty `overflowOffenders` on all 66, 0 failed, 0 skipped.
-- **Reviewed this pass:** `1440/dashboard.png`, `1024/dashboard.png`, `768/dashboard.png`, `1440/dashboard-cny.png`, `1440/account-detail.png`, `768/account-detail.png`, `1440/account-detail-more.png`, `1440/cash.png`, `768/cash.png`, `1440/cash-sheet-payout-paid.png`, `768/cash-sheet-payout-paid.png`, `1440/import-rules-expanded.png`, `1440/import-new-firm-sheet.png`, `1440/import-preview.png`, `1440/import-receipt.png`, `1440/import-duplicates.png`, `1440/settings.png`, `1440/settings-currency.png`, `768/settings-currency.png`, `1440/copy-account-sheet.png`; plus automated checks/metrics on all captures.
+- **Set:** 71 captures in `screenshots/{1440,1024,768}/`; `screenshots/report.json` clean: 0 console errors, 0 page errors, 0 error boundaries, 0 placeholders, `overflowX: false`, empty `overflowOffenders` on all 71, 0 failed, 0 skipped.
+- **Reviewed this pass:** `1440/dashboard.png`, `1024/dashboard.png`, `768/dashboard.png`, `1440/dashboard-cny.png`, `1440/dashboard-cny-manual.png`, `1440/dashboard-roi-none.png`, `1440/dashboard-multi-firm-roi.png`, `1440/settings-currency.png`, `1024/settings-currency.png`, `1440/settings-fx-manual.png`, `1440/settings-fx-error.png`, `1440/account-detail.png` (ROI card); plus automated layout/overflow checks on all captures.
 - **Positives confirmed visually:**
-  - Dashboard single-firm layout: no 机构表现 panel, watchlist + 最近动态 span the full row; activity shows 4 cards with `全部` link; trading panel is side-by-side at 1024 and stacked at 768; CNY shows `+¥5,227.20 CNY` hero, `¥0` axis zero ticks, and consistent conversion on every figure.
-  - Account detail condensed header: primary 记成本/记出金/记收益 + `更多` menu (复制账号/调整分成/编辑资料/删除账号 in a clean popover), hero + 3 KPI cards + info strip all fit cleanly; 768 shows the four header buttons in one row and tabs near the first screen; P&L table/cards and lightweight dot+text source tags read cleanly; no empty 手工收益记录 panel.
-  - Cash page neutral summary strip (`$174.00 / $900.00 / $500.00` in neutral ink, only `+$726.00` green), signed ledger amounts (costs coral `−$`, paid actual green `+$`), pending row `标记到账` action; paid payout sheet shows blank net, `$0.00` placeholder, disabled `保存出金`, `按估算填入 $900.00`, estimate card and footer guard; 768 cash cards show the same summary + 标记到账.
-  - Import: rules collapsed by default (`展开`) and expanded panel readable; in-page `新建机构` sheet overlays `#/import` without losing the two-file workspace; preview ready state shows 564 new rows/+$1,865.25; receipt is prominent with workspace cleared to 0 files (no pending wording); duplicate state reads `无新增记录` + neutral explanation with disabled confirm and `已导入过` cards.
-  - Settings: currency panel reads 币种 → 汇率 → 预览 with full-width preview below; sync/rules panels top-aligned; single local-ledger summary line `1 个机构 · 1 个账号类型 · 1 个账号（活跃 1） · 2 条成本 · 2 条出金 · 1 个导入批次` with `打开总览`; empty-state CTA hierarchy consistent; one amber primary on the page.
-  - Copy-account sheet at 1440: compressed description, inherited split hint, Eval + today, clean footer; compact enough to read without visual noise.
-- **Taste:** still no violet/neon/glass/purple gradients; one amber primary per page; crisp tonal surfaces + hairline borders; typography, tabular numerals, signed money colors and status badges consistent across 1440/1024/768.
+  - 1440 cockpit: unified hero with big +$726.00, ROI +417.2%, equation, 3 cash cells, P&L ladder, cost-net lines; chart and Tape aligned bottom edges; Tape 8 rows with diverging bars and `展开全部 11 天`; accounts + activity row aligned; no visual noise/overflow.
+  - 1024: two-column rows still fit; activity title `导入 Tradovate 报表` wraps to two lines fully, subtitle `最新 4 条 · 不随区间变化` intact; header search shows `搜索页面` (no truncation); sidebar bottom chip `本地` green dot visible; currency group/header fits.
+  - 768: single-column stack of hero → chart → Tape (8 rows) → accounts → activity; no horizontal scroll; all numbers/ROI readable; search placeholder `搜索页面` fits; compact topbar controls fit.
+  - CNY auto: topbar `¥ CNY` active; meta `显示 CNY · 1 USD = 6.7084 CNY · ExchangeRate-API · 2026-12-21 · 账本以 USD 记账`; hero `+¥4,870.30` (demo net at 6.7084), ROI +417.2%, chart `¥0` tick, watchlist/activity converted consistently; manual 7.25 state shows `手动设置` and `¥13,523.06`/`¥12,170.72` in manual dashboard capture; error state shows warning box + `自动更新 · 每日一次` badge + source `手动设置` + input 7.25 without breaking layout.
+  - Settings 显示货币 panel: auto fetched state `1 USD = 6.7084 CNY`, `来源：ExchangeRate-API · 2026-12-21`, local fetched timestamp, `立即更新` + `应用汇率`, preview `¥6,708.40`; manual state badge orange `手动汇率 · 已暂停自动更新`, `恢复自动汇率` button, 7.25; error state gentle warning block; old `恢复默认 7.2` gone; layout 币种 → 汇率 → full-width preview holds at 1440 and 1024.
+  - ROI states: fresh demo `dashboard-roi-none.png` shows `—` + `暂无成本投入，无法计算 ROI`, no cost-net lines, post-split chart default; `dashboard-multi-firm-roi.png` shows `+$1,500.00` / `+300.0%`, neutral firm dots, `机构摘要 · 2 家` with `分成前 → 分成后` aligned rows and Second Firm ROI `—`; account detail KPI shows emerald `+417.2%` replacing old payback block.
+- **Taste:** dark trading terminal preserved; no violet/neon/glass; amber accent + emerald/coral profit-loss; single amber primary per page; cyan/blue/amber chart legend dots restrained; spacing/density compact and readable.
 
 ## 6. Acceptance matrix — final status
 
@@ -150,49 +172,50 @@ Legend: **PASS** automated and green; **PASS (API+UI)** asserted at API level an
 
 | # | Scenario | Expected | Status |
 | --- | --- | --- | --- |
-| A1 | Seed demo dashboard | pre-split `186525` ($1,865.25); after-split **`167872`** ($1,678.72) | **PASS (API+UI)** mock + HTTP |
+| A1 | Seed demo dashboard | pre-split `186525` ($1,865.25); after-split `167872` ($1,678.72) | **PASS (API+UI)** mock + HTTP |
 | A2 | Daily rows | 11 trading days; 7 profitable / 4 loss; 12/01 funding-only excluded | **PASS (API+UI)** |
-| A3 | 12/02 rollup | 12/03 00:35 + `Date=2026-12-02` rows → 2026-12-02; pre `53302`, after `47972` at 90% | **PASS (API+UI)** |
+| A3 | 12/02 rollup | 12/03 00:35 + Date=2026-12-02 → 12/02; pre 53302, after 47972 at 90% | **PASS (API+UI)** |
 | A4 | Latest balance | `5186525` ($51,865.25), date 2026-12-21; funding excluded from P&L | **PASS (API+UI)** |
-| A5 | Both files | 418 cash events; 146 trades, gross `258350`, 145 matched / 1 unmatched; no double count | **PASS (API+UI)** |
+| A5 | Both files | 418 cash events; 146 trades, gross 258350, 145 matched / 1 unmatched; no double count | **PASS (API+UI)** |
 | A6 | No double counting | Ledger (+manual) only inside Cash History coverage; Performance-only days flagged estimated | **PASS (UI)** |
 | A7 | Manual P&L | Signed amount in day preSplit, scaled by that day's rate | **PASS (UI + API)** |
-| A8 | Breakdown sums | Components add to pre; account + dashboard roll-ups agree | **PASS (UI + API)** (multi-firm breakdown not automated) |
+| A8 | Breakdown sums | Components add to pre; account + dashboard roll-ups agree | **PASS (UI + API)** |
 
 ### 6.2 Cash truth & cash flows
 
 | # | Scenario | Expected | Status |
 | --- | --- | --- | --- |
 | C1 | Costs | Non-refund add, refund subtracts, never scaled by split | **PASS (UI + API)** |
-| C2 | Cost ownership | Account cost in account + global; firm-level cost only in global/firm | **PASS (UI)** (also verified in CNY test: firm-level $600 → global −$600, account 已落袋 $0.00) |
+| C2 | Cost ownership | Account cost in account + global; firm-level cost only global | **PASS (UI)** |
 | C3 | Pending payouts | Excluded from paid/cash; counted in pendingOut by requestedOn | **PASS (UI + API)** |
-| C4 | Paid payouts | Requires paidOn + netCents; paidOut = net; expected net at paidOn rate; ratio & variance shown | **PASS (UI + API)** |
+| C4 | Paid payouts | Requires paidOn + netCents; paidOut = net; expected at paidOn rate; ratio & variance shown | **PASS (UI + API)** |
 | C5 | Cancelled payouts | Excluded from all cash metrics | **PARTIAL** (option present; backend-tested; UI flow not automated) |
 | C6 | Cash truth | cashNet = paid net − costs; preSplitNet/afterSplitNet subtract costs | **PASS (UI + API)** |
 | C7 | Cash flows | Per-date costs / paid net / net rendered | **PASS (UI)** |
-| C8 | Date range filter | Inclusive from/to, presets + custom, invalid range alert | **PASS (UI)** (P&L + label; cost/payout date filtering not separately asserted in UI) |
-| C9 | Summary strip semantics | Costs/paid-out/pending positive neutral; only cash net signed/colored; currency note kept | **PASS (UI + MANUAL)** (`currency`, `settings-cash`, `payout-flows`, screenshots) |
-| C10 | Ledger sign & status | Costs `−` coral, refunds/paid actual `+` emerald; `data-row-status`; pending 标记到账 in table + cards | **PASS (UI + MANUAL)** (`payout-flows`, `settings-cash`, screenshots 1440/768) |
+| C8 | Date range filter | Inclusive from/to, presets + custom, invalid range alert | **PASS (UI)** (dashboard date filter verified; cash ledger date filter not separately asserted) |
+| C9 | Summary strip semantics | Costs/paid-out/pending positive neutral; only cash net signed/colored; currency note kept | **PASS (UI + MANUAL)** |
+| C10 | Ledger sign & status | Costs `−` coral, refunds/paid actual `+` emerald; `data-row-status`; pending 标记到账 in table + cards | **PASS (UI + MANUAL)** |
+| C11 | Cash ROI | ROI = cashNet / totalCosts, `—` when costs ≤ 0, unclamped, emerald/coral/neutral, captions | **PASS (UI + API)** (`roi.spec`, HTTP test 5) |
 
 ### 6.3 Lifecycle & status
 
 | # | Scenario | Expected | Status |
 | --- | --- | --- | --- |
-| S1 | Status switching | Eval → Funded → Live → 已爆仓 → 已关闭 → Funded via table/card/detail control; active count updates | **PASS (UI + API)** |
-| S2 | Status history | Initial + each change recorded, newest first, current marked | **PASS (UI + API)** |
+| S1 | Status switching | Eval → Funded → Live → 已爆仓 → 已关闭 → Funded; active count updates | **PASS (UI + API)** |
+| S2 | Status history | Initial + each change recorded newest first, current marked | **PASS (UI + API)** |
 | S3 | Closed-on independence | `closedOn` optional & independent | **PARTIAL** (not exercised end-to-end) |
 | S4 | Badges | 5 distinct labelled statuses, non-color-only | **PASS (MANUAL)** |
-| S5 | Undo/toast | Toast with 撤销 action on status switch | **PARTIAL** (toast + undo button visible; undo click not asserted) |
-| S6 | Keyboard status menu | Focus enters menu, Arrow/Escape/Tab work | **PASS (UI)** — F-02 resolved |
+| S5 | Undo/toast | Toast with 撤销 on status switch | **PARTIAL** (toast + undo visible; click not asserted) |
+| S6 | Keyboard status menu | Focus enters, Arrow/Escape/Tab work | **PASS (UI)** |
 
 ### 6.4 Split effective-dating & negative days
 
 | # | Scenario | Expected | Status |
 | --- | --- | --- | --- |
-| P1 | Effective-dated change | Row inserted/replaced for date with `account_override`; earlier days unchanged | **PASS (UI + API)** |
-| P2 | Negative-day scaling | Negative pre-split scaled by same rate, round half away from zero | **PASS (UI + API)** |
+| P1 | Effective-dated change | Row inserted/replaced per date with account_override; earlier days unchanged | **PASS (UI + API)** |
+| P2 | Negative-day scaling | Negative pre-split scaled by same rate, half away from zero | **PASS (UI + API)** |
 | P3 | Per-day rounding | afterSplit per day; totals sum of days (`167872`) | **PASS (UI + API)** |
-| P4 | Source resolution | custom → account_override; plan → account_type; else firm_default; defaults edit doesn't rewrite accounts | **PASS (UI + API)** |
+| P4 | Source resolution | custom → account_override; plan → account_type; else firm_default | **PASS (UI + API)** |
 | P5 | Explicit sync defaults | Skips custom, updates non-custom from effective date, returns count | **PASS (UI)** |
 | P6 | Split comparison | Pre vs post side-by-side, per-day rate, history table | **PASS (UI)** |
 
@@ -200,199 +223,169 @@ Legend: **PASS** automated and green; **PASS (API+UI)** asserted at API level an
 
 | # | Scenario | Expected | Status |
 | --- | --- | --- | --- |
-| M1 | Create cost | Cost sheet via quick action / detail; categories incl. refund; validation | **PASS (UI)** (USD + CNY modes) |
+| M1 | Create cost | Cost sheet via quick action / detail; categories incl. refund; validation | **PASS (UI)** (USD + CNY) |
 | M2 | Edit/delete cost | Edit/delete with ConfirmDialog + undo toast | **PARTIAL** (buttons/undo present; edit/delete UI flow not automated) |
-| M3 | Paid payout no auto-fill | Switching new/pending payout to 已到账 leaves net blank + disables save; ratio/diff hidden until net entered | **PASS (UI + HTTP)** (`payout-flows`, `settings-cash`, HTTP test 5) |
-| M4 | 按估算填入 | Explicit button fills estimate (`$900.00` on $1,000 at 90%), enables save; user can override to `$880` → 88% / −$20.00 | **PASS (UI)** (`payout-flows`) |
-| M5 | 标记到账 from pending | Cash row + detail tab open paid state blank-net; save actual net → toast 已标记到账, ledger/summary/KPI/API update; focus restored on close | **PASS (UI + API)** (`payout-flows`) |
-| M6 | Paid edit keeps net | Editing paid payout shows saved net; toggling to pending and back to paid clears net + disables save | **PASS (UI)** (`payout-flows`) |
-| M7 | Quick-action query params | Cost/payout/account/new/pnl/split params open sheets and are cleared | **PASS (UI)** (`shell`, `accounts-more`) |
+| M3 | Paid payout no auto-fill | Switching to 已到账 leaves net blank + disabled save; ratio/diff hidden until net entered | **PASS (UI + HTTP)** |
+| M4 | 按估算填入 | Explicit button fills estimate ($900 on $1,000 at 90%), enables save; override to $880 → 88% / −$20.00 | **PASS (UI)** |
+| M5 | 标记到账 from pending | Cash row + detail blank-net paid state; toast 已标记到账; ledger/summary/KPI/API update; focus restored | **PASS (UI + API)** |
+| M6 | Paid edit keeps net | Saved net shown; leaving/re-entering 已到账 clears + disables save | **PASS (UI)** |
+| M7 | Quick-action query params | Cost/payout/account/new/pnl/split open sheets and are cleared | **PASS (UI)** |
 
 ### 6.6 Import preview / commit / duplicate / rollback
 
 | # | Scenario | Expected | Status |
 | --- | --- | --- | --- |
-| I1 | Empty import page + real file input | Dropzone, history empty state, both CSVs via `input[type=file]` | **PASS (UI)** |
-| I2 | Header detection | Performance vs Cash History by header | **PASS (UI)** (wrong-header file not automated) |
-| I3 | External account resolution | Create / existing / skip; alias auto-maps after commit | **PASS (UI + API)** (create + existing after commit; skip not automated in UI) |
+| I1 | Empty import page + real file input | Dropzone, history empty state, both CSVs via input[type=file] | **PASS (UI)** |
+| I2 | Header detection | Performance vs Cash History by header | **PASS (UI)** (wrong-header not automated) |
+| I3 | External account resolution | Create / existing / skip; alias auto-maps after commit | **PASS (UI + API)** (create + existing; skip not automated UI) |
 | I4 | Performance binding | Auto-bind to new cash target; manual assignment when needsAccount | **PASS (UI)** |
-| I5 | Unknown cash type mapping | Unmapped unknown type blocks commit with `暂不可提交` + blockers list; mapping unblocks | **PASS (UI)** (`import-phase4.spec.ts`; real blocker list + mapping) |
-| I6 | Balance-chain warning | Non-blocking warning | **PARTIAL** (sample shows 余额链连续; non-continuous case backend-tested) |
+| I5 | Unknown cash type mapping | Unmapped blocks with 暂不可提交 + blockers; mapping unblocks | **PASS (UI)** (`import-phase4`) |
+| I6 | Balance-chain warning | Non-blocking warning | **PARTIAL** (sample continuous; non-continuous backend-tested) |
 | I7 | Preview totals & daily preview | Totals over importable rows only; daily preview per file | **PASS (UI + API)** |
 | I8 | Commit & receipt | Account created, events/trades written, receipt counts, dashboard updated | **PASS (UI + API)** |
-| I9 | Duplicate re-import neutral | `已导入过` cards + zero-new card; top `无新增记录`, commit disabled, neutral explanation, no blocker wording/list | **PASS (UI + HTTP)** (`import.spec`, `import-phase4`, HTTP test 2) |
+| I9 | Duplicate re-import neutral | 已导入过 + zero-new card; 无新增记录; commit disabled; no blocker wording/list | **PASS (UI + HTTP)** |
 | I10 | Rollback | Confirm → removed, history 已撤销, dashboard zeroed, account kept, re-importable | **PASS (UI + API)** |
-| I11 | Rollback confirm | ConfirmDialog with consequences + cancel | **PASS (UI)** |
-| I12 | Rolled-back activity amount | No positive P&L amount on rolled-back import | **PASS (UI)** — F-05 resolved (mock + real backend) |
-| I13 | Rules disclosure | Collapsed by default (`导入规则 … 展开`), `aria-expanded` toggles, expanded shows 3 rule headings | **PASS (UI + MANUAL)** |
-| I14 | In-page 新建机构 | Dialog opens without leaving `#/import`; files/preview kept; new firm auto-selected in 新建账号; toast; preview re-runs; new account inherits 88% firm default | **PASS (UI + API)** (`import-phase4`) |
-| I15 | Post-commit clean workspace | Receipt + 0 files, no preview/blockers/pending wording; `继续导入` clears receipt and returns to clean dropzone | **PASS (UI + MANUAL)** (`import-phase4`, `import.spec`) |
+| I11 | Rollback confirm | ConfirmDialog consequences + cancel | **PASS (UI)** |
+| I12 | Rolled-back activity amount | No positive P&L amount on rolled-back import | **PASS (UI)** |
+| I13 | Rules disclosure | Collapsed default, aria-expanded toggles, 3 rule headings | **PASS (UI + MANUAL)** |
+| I14 | In-page 新建机构 | Stays on `#/import`, files/preview kept, auto-selected, toast, 88% default split; preview re-runs | **PASS (UI + API)** |
+| I15 | Post-commit clean workspace | Receipt + 0 files, no pending wording; 继续导入 resets clean dropzone | **PASS (UI + MANUAL)** |
+| I16 | Estimated-day Tape markers | Performance-only rows show visible 估算 marker; header `含估算日` hint with hidden dates; expands to 11 estimated rows | **PASS (UI)** (`import.spec`) |
 
 ### 6.7 Settings & accounts CRUD
 
 | # | Scenario | Expected | Status |
 | --- | --- | --- | --- |
 | T1 | Onboarding empty state | Fresh state onboarding with 新建机构 / 载入示例数据 / 导入 Tradovate | **PASS (UI + API)** |
-| T2 | Firm & plan CRUD | Create/edit/delete firm + plan; delete confirmations | **PASS (UI + API)** (duplicate-name validation not automated) |
-| T3 | Account create/edit/delete | Create via `#/accounts?new=1` and header button; edit/delete | **PASS (UI)** for create + API cleanup delete; edit/delete UI flow **PARTIAL** |
+| T2 | Firm & plan CRUD | Create/edit/delete firm + plan; delete confirmations | **PASS (UI + API)** |
+| T3 | Account create/edit/delete | Create via `#/accounts?new=1` / header; edit/delete | **PASS (UI)** create + API cleanup; edit/delete UI **PARTIAL** |
 | T4 | Empty / not-found states | Accounts, cash, import history, unknown account id, dashboard onboarding | **PASS (UI + MANUAL)** |
-| T5 | Sheet focus restoration | Trigger refocused after Escape/close for Settings, AccountDetail (cost/payout/split/pnl/copy), ConfirmDialog, cash payout edit + mark-paid | **PASS (UI)** — F-03 resolved |
-| T6 | 复制账号 | List + 更多 menu detail entry; inherited/custom split carry; compressed copy; Eval + today; zero ledger/trades/imports/aliases; originals untouched | **PASS (UI + API)** (mock) |
-| T7 | 本地账本 summary | Single summary line counts (firms/types/accounts/costs/payouts/imports), no 7 tiles; updates after new records; 打开总览 when seeded; hidden when empty | **PASS (UI + MANUAL)** (`settings-phase4`) |
-| T8 | Empty-state CTA hierarchy | Top panel one amber primary (载入示例数据), secondary 新建机构, outline 导入 Tradovate; local card seed secondary; sync disabled with helper | **PASS (UI + MANUAL)** (`settings-phase4`) |
-| T9 | Sync/rules alignment | Two-column grid `items-start`, headings top-aligned; right column taller does not stretch left | **PASS (UI)** (`settings-phase4`, screenshots) |
+| T5 | Sheet focus restoration | Trigger refocused after Escape/close (Settings, AccountDetail, copy, ConfirmDialog, cash payout) | **PASS (UI)** |
+| T6 | 复制账号 | List + 更多 menu detail entry; inherited/custom split; Eval + today; zero ledger; originals untouched | **PASS (UI + API)** mock; HTTP create path covered |
+| T7 | 本地账本 summary | Single summary line counts, no 7 tiles; updates; 打开总览 when seeded; hidden when empty | **PASS (UI + MANUAL)** |
+| T8 | Empty-state CTA hierarchy | Top panel one amber primary, secondary 新建机构; local card seed secondary; sync disabled + helper | **PASS (UI + MANUAL)** |
+| T9 | Sync/rules alignment | `items-start`, headings top-aligned; two columns at 1440 | **PASS (UI)** |
+| T10 | Foundation 1024 fixes | Sidebar state chip focusable/tooltip `本地账本 · 自动保存`; search placeholder `搜索页面` <1280 / `搜索页面…` 1440 | **PASS (UI + MANUAL)** (shell focus tests + captures) |
 
-### 6.8 Display currency (new feature B)
+### 6.8 Display currency & auto FX
 
 | # | Scenario | Expected | Status |
 | --- | --- | --- | --- |
-| CU1 | Default USD | USD formatting, group `显示货币` with aria-pressed, no storage override | **PASS (UI)** |
-| CU2 | CNY at 7.2 | +¥13,429.80 / +¥12,086.78 / ¥373,429.80 on dashboard, accounts, detail, cash; daily rows converted; cash summary currency note; ledger header 金额 (CNY) | **PASS (UI)** + HTTP |
-| CU3 | Inputs stay USD | 记成本 amount input `$ / USD`, raw value not converted (`600`), CNY preview +¥4,320.00, saved ledger `amountCents: 60000`; API/dashboard USD cents unchanged | **PASS (UI + API)** |
-| CU4 | Rate 7.25 | Preview before apply, apply, +¥13,523.06 / +¥12,170.72 / ¥376,023.06, cost −¥4,350.00, note 1 USD = 7.25 CNY | **PASS (UI)** |
-| CU5 | Validation & restore | 0.1 / abc / empty rejected with Chinese errors and no rate change; 恢复默认 7.2 restores 72000 and resets preview | **PASS (UI)** |
-| CU6 | Persistence | `propstats.currency.v1` `{code, cnyRateX10000}` survives reload (CNY 7.2 and after restore) | **PASS (UI)** |
-| CU7 | Back to USD | Exact USD values return (+$1,865.25 / +$1,678.72 / $51,865.25 / −$600.00); ledger still USD cents 60000 | **PASS (UI + API)** |
-| CU8 | Topbar responsive | Group `显示货币` visible at 1440/1024/768; compact `切换显示货币，当前 X` only <640 (asserted at 600); toggles both ways; no header/doc overflow | **PASS (UI + MANUAL)** |
-| CU9 | Settings panel | Order 币种 → 汇率 → 预览; preview full-width below; deduped copy; draft preview text `按输入中的汇率 7.25 预览`; Enter/applied note; apply/restore/validation | **PASS (UI + MANUAL)** |
-| CU10 | Zero ticks | Cumulative + daily chart zero ticks render `$0` in USD and `¥0` in CNY (mock + HTTP) | **PASS (UI + HTTP)** |
-| CU11 | Non-USD base / live FX / other currencies | Not supported by design (display-only reference conversion) | Out of scope |
+| CU1 | Default USD / deterministic test env | USD formatting, group `显示货币`, no storage override, no auto fetch with VITE_FX_AUTO=0 | **PASS (UI)** |
+| CU2 | CNY at 7.2 default | +¥13,429.80 / +¥12,086.78 / ¥373,429.80 across dashboard/accounts/detail/cash; ¥0 cumulative tick | **PASS (UI + HTTP)** |
+| CU3 | Inputs stay USD | 记成本 input `$ / USD`, raw 600, CNY preview +¥4,320.00; saved 60000 USD cents | **PASS (UI + API)** |
+| CU4 | Manual rate 7.25 | Preview before apply, toast 已应用手动汇率…, +¥13,523.06 / +¥12,170.72 / ¥376,023.06, cost −¥4,350.00, manual badge/source, persistence | **PASS (UI)** |
+| CU5 | Validation | 0.1 / abc / empty rejected with Chinese errors; applied rate/manual mode untouched | **PASS (UI)** |
+| CU6 | Enter apply + draft preview | Enter applies manual rate; dirty draft preview not overwritten by auto refresh | **PASS (UI)** |
+| CU7 | Back to USD / persistence | Exact USD values return; storage full state survives reload; ledger still USD cents | **PASS (UI + API)** |
+| CU8 | Topbar responsive | Group at 1440/1024/768; compact at 600; title/aria description includes rate + source; toggles preserve rateMode; no header/doc overflow | **PASS (UI + MANUAL)** |
+| CU9 | Settings panel auto state | Auto badge `自动更新 · 每日一次`, default hint, `立即更新`, current rate/source/fetched, 币种→汇率→预览 + full-width preview, source order copy, old `恢复默认 7.2` removed | **PASS (UI + MANUAL)** |
+| CU10 | Auto primary success | 6.708389 → 67084 → 6.7084; toast `汇率已更新为 1 USD = 6.7084 CNY（ExchangeRate-API · 2026-12-21）`; dashboard +¥12,512.84 / +¥11,261.53 / ¥347,932.84; $100 cost preview +¥670.84 led to 10000 USD cents; notes on topbar/cash/dashboard | **PASS (UI + API stub + MANUAL)** |
+| CU11 | Once-per-day cache | After fetch, `rateFetchedOn` = local today; non-forced `refreshDailyFxRate` returns skipped/fresh with zero extra provider calls; reload persists and no auto call | **PASS (UI + module)** |
+| CU12 | Fallback chain | Primary invalid → jsDelivr 6.7123 (Currency API · jsDelivr · 2026-12-20); primary+jsDelivr invalid → Frankfurter 6.7 (ECB · Frankfurter · 2026-12-19); no error blocks | **PASS (UI stub)** |
+| CU13 | All-provider failure | Keeps default/last rate (7.2 from default), gentle `fx-rate-error` + default-hint replacement, error toast `未能更新自动汇率`, no crash; stores today + error; non-forced retry skipped; reload persists warning | **PASS (UI stub + MOCK)** |
+| CU14 | Failure notes | Topbar title ends `自动更新失败`; cash note `显示货币 CNY · 1 USD = 7.2 CNY（默认备用汇率） · 自动更新失败，沿用当前汇率 · 账本以 USD 记账` | **PASS (UI)** |
+| CU15 | Manual pause | No immediate-refresh button in manual mode, zero provider calls on apply/validation/reload; `恢复自动汇率` shown | **PASS (UI)** |
+| CU16 | Restore auto success | Calls primary, updates rate/source/fetched, toast `已恢复自动汇率 1 USD = 6.7084 CNY（ExchangeRate-API · 2026-12-21）`, badge auto, draft reset | **PASS (UI stub)** |
+| CU17 | Restore auto failure | Keeps last 7.25, switches auto badge, shows `未能恢复自动汇率` toast + warning block `当前沿用上次汇率 1 USD = 7.25 CNY…`, source stays 手动设置 until next success, `立即更新` visible, no crash | **PASS (UI stub + MANUAL)** |
+| CU18 | Non-USD base / live FX / other currencies | Not supported by design (display-only reference conversion) | Out of scope |
 
 ### 6.9 Responsive, keyboard, accessibility
 
 | # | Scenario | Expected | Status |
 | --- | --- | --- | --- |
-| R1 | 1440×900 | 232 px sidebar, hero + charts above fold | **PASS (MANUAL)** |
-| R2 | 1024×768 | 64 px icon rail; accounts table 7 cols fits; daily table fits; trading panel side-by-side; CNY group in topbar fits | **PASS (UI + MANUAL)** |
-| R3 | 768×1024 | Drawer trigger; single column; accounts cards; P&L cards; compact top bar fits full currency group ≥640; breadcrumb title-only; detail tabs within first screen; no overflow | **PASS (UI + MANUAL)** |
-| R4 | Ctrl+K palette | Opens, filters, arrows, Enter navigates/executes, Escape closes, focus restored; no `#/` fragments, single Esc hint, no PROPSTATS TERMINAL | **PASS (UI)** |
-| R5 | Focus-visible | 2 px amber ring on every one of 30 Tab stops | **PASS (UI)** |
-| R6 | Overlays & focus | Sheet trap + Escape, focus restore (Settings, AccountDetail sheets/menu items, cash payout, ConfirmDialog); reduced-motion not tested | **PASS (UI)** |
-| R7 | Toast placement | Top-center below top bar (z-100), never covers sheet footers, clicks pass through | **PASS (UI + MANUAL)** |
-| R8 | Status menu keyboard | Focus enters menu; Arrow/Escape/Tab work | **PASS (UI)** |
-| R9 | 更多 menu keyboard | Enter/Space/ArrowDown/ArrowUp/Home/End open/cycle, Escape closes + restores trigger, Tab closes cleanly; menu items open matching sheet/dialog | **PASS (UI)** |
-| R10 | Contrast (AA) | `--ink-3 #909CAC` 6.22:1 on surface-2 / 6.64:1 on surface-1; micro-labels ≥4.5; detail small ink-3 ≥4.5; placeholder solid ink-3 ≥4.5; `--ink-4` decorative only | **PASS (automated samples) / PARTIAL** (not every page/state measured) |
-| R11 | Touch targets | ≥36 px desktop; 44 px narrow not measured | **PARTIAL** |
+| R1 | 1440×900 | 232px sidebar; cockpit hero/chart/tape/accounts/activity above fold portion; page height within 1250–1800 | **PASS (UI + MANUAL)** |
+| R2 | 1024×768 | 64px icon rail; two-column rows still fit; no clipped headings/subtitles; sidebar chip/search fixes hold; no overflow | **PASS (UI + MANUAL)** |
+| R3 | 768×1024 | Single column stack; hero net/ROI single-line; Tape 8-row viewport; compact controls fit; no overflow | **PASS (UI + MANUAL)** |
+| R4 | Ctrl+K palette | Opens, filters, arrows, Enter navigates, Escape closes/restores; no `#/` fragments, single Esc hint, no PROPSTATS TERMINAL; description mentions 现金 ROI | **PASS (UI)** |
+| R5 | Focus-visible | 2px amber ring on every one of 30 Tab stops | **PASS (UI)** |
+| R6 | Overlays & focus | Sheet trap + Escape + focus restore; reduced-motion not tested | **PASS (UI)** |
+| R7 | Toast placement | Top-center below topbar, never covers sheet footers | **PASS (UI + MANUAL)** |
+| R8 | Status menu keyboard | Focus enters; Arrow/Escape/Tab work | **PASS (UI)** |
+| R9 | 更多 menu keyboard | Enter/Space/Arrow/Home/End/Escape/Tab; items open sheets/dialogs; focus restore | **PASS (UI)** |
+| R10 | Contrast (AA) | `--ink-3 #909CAC` 6.22:1 on surface-2 / 6.64:1 on surface-1; micro-labels ≥4.5; detail small ink-3 ≥4.5; placeholder solid ink-3 ≥4.5; `--ink-4` decorative only | **PASS (automated samples) / PARTIAL** (not every page/state) |
+| R11 | Touch targets | ≥36px desktop; 44px narrow not measured | **PARTIAL** |
 | R12 | Loading / error states | Skeletons awaited by harness; InlineError present; empty states asserted | **PARTIAL** (forced error+retry not automated) |
-| R13 | Overflow & long content | No page overflow on all 66 captures; no non-scroller overflow offenders; 1024/768 table/card content inside viewport; long-name stress not automated | **PASS (probe) / PARTIAL** |
+| R13 | Overflow & long content | No page overflow on all 71 captures; no overflow offenders; 1024/768 headers unclipped; long-name stress not automated | **PASS (probe) / PARTIAL** |
 
-### 6.10 Charts & tables
+### 6.10 Charts, tables & Tape
 
 | # | Scenario | Expected | Status |
 | --- | --- | --- | --- |
-| V1 | Daily P&L chart | SVG bars, axis ticks, zero baseline (`$0`/`¥0`), max-profit/max-loss day extremes (12/03 +$537.80, 12/11 −$490.27), 11 bars | **PASS (UI + MANUAL)** |
-| V2 | Chart interaction | Series radios switch summary (USD & CNY shown); cumulative zero tick `$0`/`¥0` and period notes; bars keyboard-focusable | **PASS (UI) / PARTIAL (hover not automated)** |
-| V3 | Cumulative & cash flow | Thin line, subtle area, legend/radios, currency-aware axis labels, cash summary strip + ledger | **PASS (UI + MANUAL)** |
-| V4 | Tables | Sticky header styling, right-aligned tabular money, row hover, badges; 1024 fits; card fallback 768; TradesTab exception-only markers + load-more | **PASS (UI + MANUAL)** |
-| V5 | 复制账号 presentation | List icon button, detail via 更多 menu, compressed description/hints, sheet prefilled config | **PASS (UI + MANUAL)** |
+| V1 | Cumulative chart | Series switch cash/pre/post, colored legend dots, neutral main value + 累计为正/负 badge, aria summary, `$0`/`¥0` tick, no duplicate 区间变动 block; default post without cash flows / cash with cash flows | **PASS (UI + MANUAL)** |
+| V2 | Daily P&L Tape | 8-row 42px fixed viewport, expand to 11 scrollable rows (rail, hint, footer outside), collapse back; title/aria full breakdown; extremes 12/03 +$537.80 / 12/11 −$490.27; zero-axis profit/loss bars; source/estimated markers | **PASS (UI + MANUAL)** |
+| V3 | Chart interaction | Cumulative keyboard arrow/home/end accessible; hover tooltip not automated | **PASS (UI) / PARTIAL (hover)** |
+| V4 | Tables | Sticky header styling, right-aligned tabular money, row hover, badges; 1024 fits; card fallback 768; TradesTab exception rows + load-more | **PASS (UI + MANUAL)** |
+| V5 | 复制账号 presentation | List icon button, detail via 更多, compressed description/hints, sheet prefilled config | **PASS (UI + MANUAL)** |
+| V6 | Tape estimated days | Visible `估算` marker per estimated row; header `含估算日` hint lists off-screen estimated dates and toggles 展开查看/滚动查看 | **PASS (UI)** (`import.spec`) |
 
-### 6.11 Oil UI/UX checklist — item-by-item status
+### 6.11 ROI (Phase 5)
 
-Legend for this table: **Verified** = automated assertion green (plus screenshot review where noted); **Partially verified** = main behavior verified, some states/edge surfaces not automated; **Not verified** = not exercised. No item in the Phase 4 brief is left entirely unverified.
-
-| ID | Oil UI/UX item | Status | Evidence / notes |
+| # | Scenario | Expected | Status |
 | --- | --- | --- | --- |
-| O-01 | Command palette cleanup: no `#/` route fragments, single Esc hint, remove `PROPSTATS TERMINAL` branding | **Verified** | `shell.spec.ts` |
-| O-02 | Currency switch responsive: group `显示货币` ≥640 incl. 768; compact `切换显示货币，当前 X` <640 (600) | **Verified** | `currency.spec.ts` (1440/1024/768 group; 600 compact; no overflow) |
-| O-03 | Secondary text token `--ink-3` → `#909CAC`; `--ink-4` decorative-only | **Verified** | `contrast.spec.ts` (computed tokens + ink-4 never readable text) |
-| O-04 | Micro-labels / small muted text / input placeholders meet contrast ≥4.5:1 | **Partially verified** | `contrast.spec.ts` samples dashboard `.micro-label`, detail small ink-3, new-account placeholder; not exhaustive every page/overlay/state |
-| O-05 | One amber primary action per page; top-bar 记一笔 tonal | **Verified** | `regression-fixes` F-09, `settings-phase4` (seeded/empty), screenshots |
-| O-06 | Dashboard single firm hides 机构表现 + full-width watchlist; multi-firm restores panel | **Verified** | `dashboard-phase4.spec.ts` (width ratio + API firm create) |
-| O-07 | 最近动态 capped at 4 entries + header `全部` link → `#/cash` | **Verified** | `dashboard-phase4.spec.ts` (5 activities in data, 4 rendered, oldest dropped) |
-| O-08 | Trading performance panel side-by-side at 1024 (lg), stacked at 768 | **Verified** | `dashboard-phase4.spec.ts` bounding boxes + no overflow |
-| O-09 | Daily P&L chart y-axis ticks, zero baseline, max-profit/max-loss day callouts; cumulative zero tick | **Verified** | `dashboard.spec.ts`, `currency.spec.ts`, HTTP test 3 |
-| O-10 | Axis zero tick follows display currency (`$0` in USD, `¥0` in CNY) | **Verified** | `currency.spec.ts`, `http-backend.spec.ts` (both daily + cumulative) |
-| O-11 | Old duplicate payback footnote removed from dashboard | **Verified** | `dashboard-phase4.spec.ts` (absent text check) |
-| O-12 | Cash summary strip: costs/paid-out/pending positive neutral; only cash net signed/colored; currency note kept | **Verified** | `currency.spec.ts`, `settings-cash.spec.ts`, `payout-flows.spec.ts`, screenshots |
-| O-13 | Ledger rows signed (costs − coral, refunds/paid actual + emerald), `data-row-status`; pending 标记到账 in table and cards | **Verified** | `payout-flows.spec.ts`, `settings-cash.spec.ts`, screenshots 1440/768 |
-| O-14 | Cash payout sheet label `申请金额`; no auto-fill on 已到账 (blank net, disabled save); comparison/ratio hidden until net; `按估算填入 $X`; paid edit keeps net; re-entering 已到账 clears | **Verified** | `payout-flows.spec.ts` (cash), `settings-cash.spec.ts` |
-| O-15 | 标记到账 from pending row (cash) → paid state blank net, save `$880` on `$1,000` at 90% → 88% / −$20.00, toast 已标记到账, ledger/summary/API update, focus restore | **Verified** | `payout-flows.spec.ts` tests 1–2 + screenshot `cash-sheet-payout-paid.png` |
-| O-16 | Account-detail header primary buttons 记成本/记出金/记收益 + `更多` menu (复制账号/调整分成/编辑资料/删除账号); keyboard Enter/Space/Arrow/Home/End/Escape/Tab; focus restore | **Verified** | `accounts-more.spec.ts`, `shell.spec.ts` |
-| O-17 | Quick params `?new=cost\|payout\|pnl\|split` open matching sheet and clear param | **Verified** | `accounts-more.spec.ts` |
-| O-18 | 复制账号 compressed description + custom/inherited split hints + toast `（仅复制配置）`; list + detail (更多 menu) paths; Escape restores focus to 更多 trigger | **Verified** | `copy-account.spec.ts`, `accounts-more.spec.ts` |
-| O-19 | Account-detail condensed KPI: hero 已落袋净收益 with equation + 3 cards (到账出金（含在途）/总成本/分成后净收益（扣成本）) + info strip 交易天数 / Tradovate 余额; cost line single-line | **Verified** | `regression-fixes.spec.ts` F-07, `payout-flows.spec.ts`, `http-backend.spec.ts`, screenshots |
-| O-20 | PnlTab lightweight source tags (dot + text, no bordered pills); empty 手工收益记录 panel not rendered | **Verified** | `accounts-more.spec.ts` (class + dot + heading absence) |
-| O-21 | TradesTab marks only exception rows (未匹配 / 零盈亏); matched rows blank; footer tally `已匹配 145 · 未匹配 1` + `合计 · 显示 146 / 146 笔` | **Verified** | `accounts-more.spec.ts` |
-| O-22 | Account-detail tabs visible within first 768×1024 screen after KPI condensing (no overflow) | **Verified** | `regression-fixes.spec.ts` F-07/F-08 test |
-| O-23 | Account-detail PayoutSheet: 标记到账 title/submit on mark-paid, blank net + disabled save, badge 待填写实际到账, `按估算填入 $450.00`, ratio/diff only after net, toast 已标记到账, paid edit keeps net, focus restore | **Verified** | `payout-flows.spec.ts` test 3, `accounts.spec.ts`, `shell.spec.ts` |
-| O-24 | CostsPayoutsTab: pending row 标记到账 button with aria-label; paid row shows 毛额/实际到账/预计到账/相差; no pending marker after mark-paid | **Verified** | `payout-flows.spec.ts`, `account-detail-cash.png` |
-| O-25 | Import rules disclosure (`import-rules`) collapsed by default, `aria-expanded` toggles, shows accepted-CSV / Cash-History-authoritative / attribution-and-mapping rules | **Verified** | `import-phase4.spec.ts`, `import-rules-expanded.png` |
-| O-26 | In-page 新建机构 sheet stays on `#/import`, preserves files/preview/resolutions, auto-selects new firm in 新建账号, toast + preview re-run, new account inherits 88% default split | **Verified** | `import-phase4.spec.ts` + API assertions, `import-new-firm-sheet.png` |
-| O-27 | Post-commit workspace clean (0 files, no preview/drafts, no `暂不可提交`/`还需处理`/`待处理`/`已导入过`), receipt with `继续导入`; 继续导入 returns to clean dropzone | **Verified** | `import-phase4.spec.ts`, `import.spec.ts`, `import-receipt.png` |
-| O-28 | Duplicate-only upload neutral: `无新增记录`, `文件内容均已入账，不会重复记账`, confirm disabled, no blockers list, zero-new card copy, history stays | **Verified** | `import-phase4.spec.ts`, `import.spec.ts`, HTTP test 2, `import-duplicates.png` |
-| O-29 | Real blockers preserved: `暂不可提交 · N 项待处理`, `还需处理 N 项才能提交`, list `阻止提交的原因`; unknown Cash Change Type mapping unblocks | **Verified** | `import-phase4.spec.ts` test 2 (actual 2-item state in seeded DB before mapping; 0 after) |
-| O-30 | Rollback / re-import accounting & activity intact after Phase 4 import changes | **Verified** | `import.spec.ts`, HTTP test 2 |
-| O-31 | Settings currency panel order 币种 → 汇率 → 预览, preview full-width below, deduped copy, draft-preview text, Enter/applied note | **Verified** | `currency.spec.ts`, `settings-currency.png` |
-| O-32 | Settings sync/rules two-column grid `items-start`, headings top-aligned | **Verified** | `settings-phase4.spec.ts`, `settings.png` |
-| O-33 | Local ledger single summary line (firms/types/accounts active/costs/payouts/import batches) replacing old 7 tiles; updates after new records; 打开总览 when seeded | **Verified** | `settings-phase4.spec.ts`, `settings.png` |
-| O-34 | Empty-state local-ledger seed button secondary; top empty panel retains one amber primary; sync command disabled with helper | **Verified** | `settings-phase4.spec.ts` |
-| O-35 | 复制账号 feature end-to-end (list + detail, split/status/ledger isolation, originals unchanged) | **Verified** | `copy-account.spec.ts` (mock); HTTP create path covered in HTTP test 5 |
-| O-36 | Display currency USD⇄CNY feature end-to-end (all pages, USD-backed inputs, rate edit/validate/restore, persistence, responsive toggle, zero ticks, HTTP parity) | **Verified** | `currency.spec.ts`, `http-backend.spec.ts` test 3; manual/live-FX/other currencies out of scope by design |
+| RO1 | No `回本` term | Static `src/**` scan zero hits; rendered dashboard/accounts/detail/cash/import/settings zero hits; header subtitle + palette say 现金 ROI | **PASS (UI + static)** |
+| RO2 | Dashboard hero ROI | — (no costs) neutral; 0.0% (paid=costs $720) neutral; +300.0% (cost 500/paid 2000) emerald; −40.0% coral; captions `净收益 ±$X ÷ 成本 $Y` | **PASS (UI)** |
+| RO3 | Firm strip ROI | Per-firm ROI +300.0% / —; neutral ink dot; 4 aligned rows; `分成前 → 分成后` labels | **PASS (UI + MANUAL)** |
+| RO4 | Account detail ROI | — / −100.0% / 0.0% / +50.0% / −25.0% / +113.9% unclamped; colors ink-3/ink/loss/ink/profit/loss/profit; captions; aria labels | **PASS (UI)** |
+| RO5 | Real backend ROI | Test 5 HTTP Ledger cost 250 / paid 500 → detail `+100.0%`, dashboard `+100.0%` | **PASS (API+UI)** |
 
-## 7. Taste / visual checklist — dark trading terminal
+### 6.12 Dashboard Trading Desk Cockpit (Phase 5)
 
-Run after every visual change: `npm run dev -- --host 127.0.0.1` + `node scripts/qa/screenshots.mjs`; open `screenshots/report.json` (expect `consoleErrors: []`, `pageErrors: []`, `failedCaptures: []`, `skipped: []`, no `overflowOffenders`), then inspect the images at 100%.
+| # | Scenario | Expected | Status |
+| --- | --- | --- | --- |
+| DB1 | Header/meta/onboarding | `TRADING DESK · OVERVIEW` + `交易台总览`; meta USD `金额单位 USD · 账号与动态不随区间变化`; CNY meta with rate/source; onboarding preserved; inline subtitle removed | **PASS (UI + MANUAL)** |
+| DB2 | Unified hero | 已落袋 + ROI + cash equation + 3 cash cells + P&L ladder + cost-net lines only when costs > 0 + trading-day stats | **PASS (UI + MANUAL)** |
+| DB3 | Date range | Presets 全部/本月/今年/近30天/自定义 labels; 2026-12-02..04 → pre +$1,588.72 / post +$1,429.85 / 3 交易日; invalid range alert + last valid kept; accounts/activity unaffected | **PASS (UI)** |
+| DB4 | Layout/responsive | Chart+Tape and accounts+activity side-by-side at 1440 & 1024, bottom-aligned; stacked at 768; no overflow; page-height bounds; headers unclipped | **PASS (UI + MANUAL)** |
+| DB5 | Single vs multi-firm | No strip single firm; `机构摘要 · 2 家` multi-firm with ROI, neutral dot, unified labels; no old 机构表现 | **PASS (UI + MANUAL)** |
+| DB6 | Recent activity | Vertical list max 4, title wraps, subtitle `最新 4 条 · 不随区间变化`, 全部 + 资金流水 → `#/cash`, `共 N 条记录` | **PASS (UI + MANUAL)** |
+| DB7 | CNY hero single-line | Net/ROI stay single-line without orphan wrap at 768/1024/1440, fits width | **PASS (UI)** |
+| DB8 | Loading / error | Skeleton/error components retained in DashboardStates; forced error state not automated | **PARTIAL / MANUAL** |
+
+### 6.13 Phase 4 Oil UI/UX checklist (carried forward)
+
+All 36 Phase 4 items (O-01…O-36 in prior pass) remain re-verified green in the 51-test suite and 71-capture run: palette/menu cleanup, currency breakpoint, `--ink-3` contrast tokens + sampled contrast, one amber primary, single-firm/multi-firm dashboard, activity cap, trading layout, chart ticks/zero tick, payouts no-auto-fill/按估算填入/标记到账, condensed KPI, lightweight source tags, exception-only TradesTab, 768 first-screen tabs, import rules/in-page firm/clean post-commit/neutral duplicates/real blockers, settings currency panel/grid/summary/empty CTA, 复制账号, display currency, shell focus and responsive checks. Status unchanged: **all Verified** except **O-04 contrast Partially verified** (automated samples only).
+
+## 7. Taste / visual checklist — dark trading terminal (Phase 5)
+
+Run after every visual change: dev server with `VITE_FX_AUTO=0` + `node scripts/qa/screenshots.mjs`; check `screenshots/report.json` (expect `consoleErrors: []`, `pageErrors: []`, `failedCaptures: []`, `skipped: []`, no `overflowOffenders`), then inspect images at 100%.
 
 ### 7.1 Forbidden looks
-- [x] No lavender/violet/purple anywhere in reviewed captures (including CNY toggle, currency panel, copy sheet, import rules/firm sheet).
-- [x] No neon glow, glassmorphism, purple/rainbow gradients; crisp tonal surfaces + hairline borders.
-- [x] No card-soup admin feel; dashboard structure unchanged (single-firm watchlist full-width).
+- [x] No lavender/violet/purple anywhere in reviewed Phase 5 captures (dashboard, currency panel states, ROI states, import sheet).
+- [x] No neon glow, glassmorphism, rainbow gradients; crisp tonal surfaces + hairline borders.
+- [x] No card-soup admin feel; cockpit hero + two-column rows + Tape read as one trading desk.
 - [x] Single dark theme; canvas/sidebar/panel/raised tokens consistent.
 
 ### 7.2 Typography & hierarchy
 - [x] Geist + Geist Mono + Noto Sans SC bundled; clean Chinese rendering.
-- [x] Hero cash truth 44–56 px mono, section titles, 11 px micro-labels; body 13.5–14 px.
-- [x] One focus per screen; one amber primary per page (F-09 resolved; settings seeded/empty verified).
-- [x] Tabular numerals everywhere money/rates appear; +/− signs explicit; `¥` symbol and `−¥` negatives consistent in CNY mode.
-- [x] Formatting consistent: `$1,865.25`, `¥13,429.80`, `90%`, `2026.12.21`, `1 USD = 7.2 CNY`.
-- [x] F-07 resolved: condensed KPI hero equation with single-line cost grouping.
-- [x] F-08 resolved: 768 breadcrumb title-only; 1024+ shows ID.
-- [x] Contrast tokens: `--ink-3 #909CAC` / micro-labels / placeholders readable; `--ink-4` decorative only.
+- [x] Hero 44–60px mono; ROI 24–28px mono; section titles, 11px micro-labels; body 13–14px.
+- [x] One focus per screen; one amber primary per page.
+- [x] Tabular numerals everywhere money/rates appear; +/− signs explicit; `¥`/`−¥` consistent in CNY; rates trimmed (`6.7084`, `7.2`, `7.25`, `6.7`).
+- [x] F-07/F-08 still resolved; condensed KPI with ROI replaces old payback.
 
-### 7.3 Pre/post split pairing & accounting presentation
-- [x] Pre-split → post-split paired on dashboard, accounts table/cards, detail KPI and daily table/cards; split % and source shown; trading panel side-by-side at 1024.
-- [x] Cash truth visually distinct from P&L; 回本进度 costs vs paid net.
-- [x] Costs 100% trader-borne; firm-level marked 机构级; refund copy explains reduction; summary strip neutral, ledger signs explicit.
-- [x] Estimated days badge + hint; funding-only excluded.
-- [x] Payouts show gross, expected net, actual net, ratio, variance only after net entered; pending/paid/cancelled unambiguous.
+### 7.3 Accounting presentation
+- [x] Pre-split → post-split paired on dashboard hero, accounts list, detail KPI and daily table/cards; split %/source shown.
+- [x] Cash truth visually distinct from P&L; cash equation and three cells; ROI caption explains net ÷ cost.
+- [x] Costs 100% trader-borne; firm-level marked; refund copy explains reduction; cash summary neutral, ledger signed.
+- [x] Estimated days badge/hint + Tape 估算 marker; funding-only excluded.
+- [x] Payouts show gross/expected/actual/ratio/variance only after net entered; pending/paid/cancelled unambiguous.
 - [x] 12/03 00:35 rows roll into 2026-12-02.
 
-### 7.4 Status badges & semantics
-- [x] Five statuses distinct and labelled; menu shows descriptions; keyboard works (F-02).
-- [x] Palette respected (amber `#E6B45C`, emerald, coral, warning, info); CNY toggle uses accent-soft active state.
-- [x] Square-ish radii, no pill-everything, no glow; lightweight source tags are dot + text.
-
-### 7.5 Empty, loading, error, zero states
-- [x] Onboarding empty state with three clear actions; settings empty-state hierarchy (one amber primary, secondary seed CTA in local ledger card).
-- [x] Page-level empty states (cash, import history incl. neutral duplicate card, manual P&L panel hidden when empty, unknown account, copied account with zero data).
-- [x] Loading = skeleton shimmer; error = InlineError with retry (code + backend tests).
-- [x] Zero values render `$0.00` / `¥0.00` / `¥0` / `$0` / `—`; no `NaN`/`undefined`/`null` in captures.
-
-### 7.6 Interaction states
-- [x] Hover/press/focus across nav, buttons, rows, tabs, palette options, currency toggle, 更多 menu.
-- [x] Focus-visible 2 px amber outline on all audited Tab stops; Escape restores focus to trigger (incl. cash payout sheets and 更多 menu items).
-- [x] Disabled save/commit states clearly visible (payout net blank, duplicate confirm); destructive actions coral + ConfirmDialog; Escape cancels.
-- [x] Sheets from right, labels above controls, inline Chinese validation, Escape closes and restores focus (all sheets).
-- [x] Toast top-center below topbar, never covers sheet footers (F-01); toast `已标记到账` verified.
-- [x] Palette grouping/key hints intact; currency compact button has clear aria-label and state.
-
-### 7.7 Layout & responsiveness
-- [x] 1440: 232 px sidebar, top bar context + currency pill + 记一笔 (tonal).
-- [x] 1024: 64 px rail; accounts table 7 columns fits; daily table fits; topbar currency group fits; trading panel side-by-side.
-- [x] 768: drawer trigger; accounts cards; P&L cards; full currency group (≥640); title-only breadcrumb; detail tabs first-screen; no horizontal overflow.
-- [x] Sheets at 768 usable; footer buttons visible and clickable with a toast present.
-- [x] Import in-page firm sheet and rules disclosure keep `#/import` workspace intact.
-
-### 7.8 Charts & tables
-- [x] Daily P&L bars: zero baseline, ticks, extremes callouts, green/coral, keyboard aria-labels; CNY conversion applied to bars/labels.
-- [x] Cumulative chart: thin line, subtle area, radios, summary header; currency-aware axis labels and zero tick (`$0`/`¥0`).
-- [x] Cash flow section present; ledger switches header to 金额 (CNY) in CNY mode; summary strip neutral.
-- [x] Tables fit at 1024, cards at 768; totals rows complete (`逐日加总` / `合计 · 显示 N / N 笔`); no clipped headers/cells in captures or tests.
+### 7.4 Badges/charts/states
+- [x] Status badges distinct/labelled; keyboard works; palette respected (amber #E6B45C, emerald, coral, warning, info; chart dots amber/blue/teal).
+- [x] Zero values render `$0.00` / `¥0.00` / `¥0` / `$0` / `—`; no NaN/undefined/null.
+- [x] Loading skeleton, error InlineError, onboarding empty, not-found account present.
+- [x] Focus-visible ring on all audited Tab stops; overlays restore focus; toast top-center never covers sheet footer.
+- [x] 1440/1024/768 layouts no overflow; 1024 headers unclipped; 768 stacked; CN/EN copy fits.
+- [x] Charts: zero baseline, tick labels, colored series legend, neutral main value, divergence bars red/green, keyboard/aria descriptions.
 
 ## 8. Remaining risks & honest limitations
 
-- **Display currency is reference-only**: ledger stays USD-only; CNY = USD × manual reference rate (default 7.2, range 0.5–20, up to 4 decimals) with per-field round-half-away-from-zero. No live FX feed, no non-USD base currency, no other currencies. For arbitrary rates/data per-field rounding can differ from converting an aggregate by ±1–2 CNY cents; ledger/API totals stay exact USD cents.
-- **Rate formatting / copy observations**: notes show `7.2` / `7.25` (trimmed) rather than fixed 2 decimals (D-7); cost sheet preview sign convention differs from summary/ledger outflow sign (D-7); mark-paid cash sheet title `编辑出金` vs account detail `标记到账` (D-1).
-- **Tauri**: not smoke-tested in this pass (browser + Chrome channel only). Currency/mock/real HTTP paths verified in browser; Tauri `invoke` transport uses the same API client but the desktop build/installer was not exercised here.
-- **Not covered by automation yet**: cancelled payout UI flow, cost/payout edit-delete-undo UI, non-continuous balance-chain warning in UI, skip/existing external-account resolution via UI, forced error+retry state, `prefers-reduced-motion`, exhaustive contrast measurement across every page/state, 390 px layout, long-name/large-number stress, 复制账号 in HTTP mode (mock-only; backend create path covered by HTTP test 5).
-- **Evidence freshness**: screenshots are local (gitignored); regenerate with `node scripts/qa/screenshots.mjs` after any further UI change. Mock tests reuse a dev server on 5173 if present; HTTP tests always own 5174 + 8787 with a fresh in-memory DB.
+- **Auto FX is network-dependent:** providers are free/key-less third-party endpoints (ExchangeRate-API primary, jsDelivr currency-api, ECB Frankfurter). Availability/CORS/response shape can vary by network/region; tests stub HTTP 200 payloads and never call the real internet. During implementation real data showed ~6.7 CNY/USD while the deterministic offline fallback is 7.2; a user offline at first launch sees 7.2 + gentle default hint until 立即更新 succeeds. We did not verify live provider responses in CI; a manual spot-check is recommended when network permits.
+- **Startup auto-refresh relies on unit/integration logic:** `VITE_FX_AUTO=0` disables App mount/focus/hourly refresh in Playwright; the scheduler, daily-cache skip and failure-retention behavior are covered by Vitest unit tests (23 passed per lead; not rerun here) and by E2E assertions on `refreshDailyFxRate({force:false})`/persisted `rateFetchedOn`. Live hourly timer and real browser focus events were not end-to-end waited on.
+- **No live FX / non-USD base / other currencies:** display-only conversion with manual or daily auto rate; no websocket streaming, no historical FX, no commodities; ledger stays USD-only and per-field rounding can differ from converting aggregates by ±1–2 CNY cents.
+- **Restore-auto failure state:** keeps manual rate under auto badge with `rateSource` still manual until next successful auto fetch (D-8) — acceptable per brief but worth knowing.
+- **Tauri:** desktop build/installer not smoke-tested; browser + Chrome channel + real HTTP backend only.
+- **Not automated:** cancelled payout UI flow, cost/payout edit/delete/undo UI, non-continuous balance-chain warning UI, skip/existing external-account resolution UI, forced dashboard error+retry state, `prefers-reduced-motion`, exhaustive contrast across every page/state, 390px layout, long-name/large-number stress, 复制账号 in HTTP mode (backend account creation covered).
+- **Stale docs/observations:** D-13 Phase 4 observations remain valid; O-1 rate trimming / O-2 cost preview sign convention / O-4 768 dashboard compact account rows are intentional/known.
+- **Evidence freshness:** screenshots are local (gitignored); regenerate with `node scripts/qa/screenshots.mjs` after any UI change. Mock Playwright starts its own Vite server on 5173 (`strictPort`), HTTP owns 5174 + 8787 with a fresh in-memory DB; ensure no stale dev server holds 5173 before running.
