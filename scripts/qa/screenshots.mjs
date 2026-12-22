@@ -23,6 +23,9 @@
  *   + 1440 FX states: settings-fx-manual.png, dashboard-cny-manual.png, settings-fx-error.png
  *   + 1440/import-rules-expanded.png, 1440/import-new-firm-sheet.png,
  *   + 1440 ROI states: dashboard-roi-none.png, dashboard-multi-firm-roi.png (+300.0%)
+ *   + Phase 6 folding states (1440/1024/768): dashboard-fold-idle.png (83d folded 77),
+ *     dashboard-fold-idle-cny.png, dashboard-fold-idle-full.png (完整时间轴),
+ *     dashboard-fold-flat.png (全持平 compact state), dashboard-fold-multi.png (3 bands)
  *   + 768/toast-sheet.png (F-01: top-center toast while the 新建账号 sheet is open)
  * Notes: accounts.png at 768 shows the card fallback; account-detail.png at 768 shows the
  * daily P&L card fallback; settings-currency.png & dashboard-cny.png are captured in CNY
@@ -904,6 +907,113 @@ async function main() {
       const message = err instanceof Error ? err.message : String(err);
       failed.push({ width: 0, name: 'roi-states', error: message });
       log(`FAILED ROI states: ${message}`);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Phase F: cumulative chart idle-run folding (long-gap scenarios)     */
+  /* ------------------------------------------------------------------ */
+  if (!IS_HTTP) {
+    try {
+      phase = 'fold-states-setup';
+      const longIdleEntries = [
+        { date: '2026-12-17', amountCents: 40000 },
+        { date: '2026-12-18', amountCents: 45000 },
+        { date: '2026-12-19', amountCents: 50000 },
+        { date: '2026-12-20', amountCents: 52000 },
+        { date: '2026-12-21', amountCents: 55804 },
+        { date: '2026-12-22', amountCents: 55000 },
+      ];
+      const multiIdleEntries = [
+        { date: '2026-10-15', amountCents: 10000 },
+        { date: '2026-11-20', amountCents: 25000 },
+      ];
+      const setFoldRange = async (from, to) => {
+        const filter = page.locator('section[aria-label="日期筛选"]');
+        await filter.getByRole('radio', { name: '自定义' }).click();
+        await filter.getByLabel('自定义开始日期').fill(from);
+        await filter.getByLabel('自定义结束日期').fill(to);
+        await waitForSettled(page, 350);
+      };
+      const setupManualScenario = async (label, entries, from, to) => {
+        await resetMock(page);
+        await page.evaluate(
+          async ({ scenarioLabel, rows }) => {
+            const mock = await import('/src/lib/mock.ts');
+            const firm = await mock.mockDispatch('save_firm', {
+              name: `${scenarioLabel} Firm`,
+              defaultSplitBps: 10000,
+              notes: '',
+            });
+            const acc = await mock.mockDispatch('create_account', {
+              firmId: firm.id,
+              name: `${scenarioLabel} 50K`,
+              sizeCents: 5000000,
+              status: 'funded',
+              openedOn: '2026-10-01',
+              notes: '',
+            });
+            for (const row of rows) {
+              await mock.mockDispatch('save_manual_pnl', {
+                accountId: acc.id,
+                tradeDate: row.date,
+                amountCents: row.amountCents,
+                note: 'fold scenario',
+              });
+            }
+          },
+          { scenarioLabel: label, rows: entries },
+        );
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await waitForApp(page);
+        await page.getByTestId('cash-net').waitFor({ state: 'visible', timeout: 10_000 });
+        await waitForSettled(page);
+        await setFoldRange(from, to);
+      };
+      const chartPanel = () =>
+        page.locator('section').filter({ has: page.locator('h2', { hasText: '累计走势' }) }).first();
+      const topCurrency = page.locator('header').first().getByRole('group', { name: '显示货币' });
+
+      await setupManualScenario('Fold', longIdleEntries, '2026-10-01', '2026-12-22');
+      for (const viewport of VIEWPORTS) {
+        currentViewport = viewport;
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await page.waitForTimeout(350);
+        await snap('dashboard-fold-idle', { fullPage: true });
+        await topCurrency.getByRole('button', { name: 'CNY' }).click();
+        await waitForSettled(page, 250);
+        await snap('dashboard-fold-idle-cny', { fullPage: true });
+        await topCurrency.getByRole('button', { name: 'USD' }).click();
+        await waitForSettled(page, 200);
+        await chartPanel().getByTestId('chart-full-timeline-toggle').click();
+        await page.waitForTimeout(250);
+        await snap('dashboard-fold-idle-full', { fullPage: true });
+        await chartPanel().getByTestId('chart-fold-toggle').click();
+        await page.waitForTimeout(250);
+      }
+
+      // All-flat cash series in the 83-day scenario.
+      await chartPanel().getByRole('radio', { name: /现金累计/ }).click();
+      await page.waitForTimeout(250);
+      for (const viewport of VIEWPORTS) {
+        currentViewport = viewport;
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await page.waitForTimeout(300);
+        await snap('dashboard-fold-flat', { fullPage: true });
+      }
+
+      // Multi-segment idle gaps (leading 14d, middle 35d, trailing 32d) → 3 bands.
+      await setupManualScenario('MultiFold', multiIdleEntries, '2026-10-01', '2026-12-22');
+      for (const viewport of VIEWPORTS) {
+        currentViewport = viewport;
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await page.waitForTimeout(350);
+        await snap('dashboard-fold-multi', { fullPage: true });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      failed.push({ width: 0, name: 'fold-states', error: message });
+      log(`FAILED fold states: ${message}`);
     }
   }
 

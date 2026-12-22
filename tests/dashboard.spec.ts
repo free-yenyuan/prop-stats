@@ -129,10 +129,14 @@ test.describe('Dashboard — Trading Desk Cockpit (mock)', () => {
     await expect(seriesRadio(/交易累计 · 分成后/)).toHaveAttribute('aria-checked', 'true');
     await expect(chart.getByTestId('chart-series-label')).toHaveText('期末累计 · 交易累计 · 分成后');
     await expect(chart.getByTestId('chart-final-value')).toHaveText('+$1,678.72');
-    await expect(chart.locator('[data-testid="cumulative-chart"]')).toHaveAttribute(
-      'aria-label',
-      /期末累计 \+\$1,678\.72/,
-    );
+    const chartCanvas = chart.getByTestId('cumulative-chart');
+    await expect(chartCanvas).toHaveAttribute('data-chart-state', 'continuous');
+    await expect(chartCanvas).toHaveAttribute('aria-label', /期末累计 \+\$1,678\.72/);
+    await expect(chart).toContainText('连续日历轴 · 按当前区间累计');
+    await expect(chart).toContainText('20 个自然日');
+    // Weekend gaps are < 10 days: no folding and no fold controls on the seed range.
+    await expect(chart.getByTestId('chart-fold-controls')).toHaveCount(0);
+    await expect(chart.getByTestId('chart-fold-band')).toHaveCount(0);
     // No duplicated 区间变动 block in the visible chart panel.
     expect((await chart.innerText()).replace(/\s+/g, ' ')).not.toContain('区间变动');
 
@@ -140,23 +144,25 @@ test.describe('Dashboard — Trading Desk Cockpit (mock)', () => {
     await expect(seriesRadio(/交易累计 · 分成前/)).toHaveAttribute('aria-checked', 'true');
     await expect(chart.getByTestId('chart-series-label')).toHaveText('期末累计 · 交易累计 · 分成前');
     await expect(chart.getByTestId('chart-final-value')).toHaveText('+$1,865.25');
-    await expect(chart.locator('[data-testid="cumulative-chart"]')).toHaveAttribute(
-      'aria-label',
-      /期末累计 \+\$1,865\.25/,
-    );
+    await expect(chartCanvas).toHaveAttribute('aria-label', /期末累计 \+\$1,865\.25/);
 
+    // All-flat cash series on seed: compact holding state (no zero-line chart, ticks or fold controls).
     await seriesRadio(/现金累计/).click();
     await expect(seriesRadio(/现金累计/)).toHaveAttribute('aria-checked', 'true');
     await expect(chart.getByTestId('chart-series-label')).toHaveText('期末累计 · 现金累计');
     await expect(chart.getByTestId('chart-final-value')).toHaveText('$0.00');
-    await expect(chart.locator('[data-testid="cumulative-chart"]')).toHaveAttribute(
-      'aria-label',
-      /期末累计 \$0\.00/,
-    );
+    await expect(chartCanvas).toHaveAttribute('data-chart-state', 'flat');
+    await expect(chartCanvas).toHaveAttribute('aria-label', /期末累计 \$0\.00/);
+    await expect(chartCanvas).toContainText('所选区间该口径无变动');
+    await expect(chartCanvas).toContainText('「现金累计」全区间累计均保持不变。');
+    await expect(chart).toContainText('虚线：零值基准');
+    await expect(chart.getByTestId('cumulative-x-tick')).toHaveCount(0);
+    await expect(chart.getByTestId('chart-fold-controls')).toHaveCount(0);
 
     // Back to post-split; zero tick is "$0" in USD mode.
     await seriesRadio(/交易累计 · 分成后/).click();
     await expect(chart.getByTestId('chart-final-value')).toHaveText('+$1,678.72');
+    await expect(chartCanvas).toHaveAttribute('data-chart-state', 'continuous');
     const cumulativeZero = chart.locator('[data-testid="cumulative-axis-tick"][data-axis-zero="true"]');
     await expect(cumulativeZero).toHaveCount(1);
     await expect(cumulativeZero).toHaveText('$0');
