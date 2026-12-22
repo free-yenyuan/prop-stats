@@ -113,6 +113,263 @@ export function computeXTickIndices(count: number, maxTicks: number): number[] {
 }
 
 /* ------------------------------------------------------------------ */
+/* Idle-run folding for the cumulative chart                           */
+/* ------------------------------------------------------------------ */
+
+/** Runs of unchanged days at least this long are compressed (weekend gaps stay expanded). */
+export const IDLE_FOLD_THRESHOLD_DAYS = 10;
+/** A folded idle run occupies this many display-day widths instead of its real length. */
+export const FOLD_RUN_WIDTH_DAYS = 2.5;
+
+export interface ChartFoldRunBase {
+  startIndex: number;
+  endIndex: number;
+  startDate: string;
+  endDate: string;
+  days: number;
+}
+
+export interface ChartFoldRun extends ChartFoldRunBase {
+  startUnit: number;
+  endUnit: number;
+  widthUnits: number;
+}
+
+export interface ChartTimeLayout {
+  /** No delta/value change anywhere in the selected series/range. */
+  isFlat: boolean;
+  /** At least one idle run was actually folded in this layout. */
+  isFolded: boolean;
+  /** Display-unit position per calendar-day index (0..totalUnits). */
+  units: number[];
+  totalUnits: number;
+  /** Runs actually compressed in this layout. */
+  foldRuns: ChartFoldRun[];
+  /** All idle runs that would qualify for folding at the threshold. */
+  foldableRuns: ChartFoldRunBase[];
+  foldedDays: number;
+  foldableDays: number;
+  totalIdleDays: number;
+}
+
+export interface ChartTimeLayoutOptions {
+  foldIdle?: boolean;
+  minIdleDays?: number;
+  foldedWidthDays?: number;
+}
+
+/**
+ * Build a display-time layout for the cumulative chart. Every changed day keeps
+ * 1 day of width; contiguous unchanged runs of >= minIdleDays are compressed to
+ * `foldedWidthDays` total width (2.5 by default). Y values are never modified.
+ */
+export function buildChartTimeLayout(
+  points: CumulativePoint[],
+  options: ChartTimeLayoutOptions = {},
+): ChartTimeLayout {
+  const n = points.length;
+  if (n === 0) {
+    return {
+      isFlat: false,
+      isFolded: false,
+      units: [],
+      totalUnits: 0,
+      foldRuns: [],
+      foldableRuns: [],
+      foldedDays: 0,
+      foldableDays: 0,
+      totalIdleDays: 0,
+    };
+  }
+
+  const minIdleDays = Math.max(2, Math.round(options.minIdleDays ?? IDLE_FOLD_THRESHOLD_DAYS));
+  const foldedWidthDays = Math.max(1.25, options.foldedWidthDays ?? FOLD_RUN_WIDTH_DAYS);
+  const shouldFold = options.foldIdle ?? true;
+
+  // Idle = no daily change; also covers a constant cumulative value defensively.
+  const idle = points.map(
+    (point, index) => point.delta === 0 || (index > 0 && point.value === points[index - 1].value),
+  );
+  const totalIdleDays = idle.filter(Boolean).length;
+  const isFlat = idle.every(Boolean);
+  const plainUnits = Array.from({ length: n }, (_, index) => index);
+
+  if (isFlat) {
+    return {
+      isFlat: true,
+      isFolded: false,
+      units: plainUnits,
+      totalUnits: Math.max(0, n - 1),
+      foldRuns: [],
+      foldableRuns: [],
+      foldedDays: 0,
+      foldableDays: 0,
+      totalIdleDays,
+    };
+  }
+
+  const foldableRuns: ChartFoldRunBase[] = [];
+  let i = 0;
+  while (i < n) {
+    if (!idle[i]) {
+      i += 1;
+      continue;
+    }
+    const start = i;
+    while (i + 1 < n && idle[i + 1]) i += 1;
+    const end = i;
+    const days = end - start + 1;
+    if (days >= minIdleDays) {
+      foldableRuns.push({
+        startIndex: start,
+        endIndex: end,
+        startDate: points[start]?.date ?? '',
+        endDate: points[end]?.date ?? '',
+        days,
+      });
+    }
+    i += 1;
+  }
+
+  const activeBase = shouldFold ? foldableRuns : [];
+  const runByIndex = new Map<number, ChartFoldRunBase>();
+  for (const run of activeBase) {
+    for (let index = run.startIndex; index <= run.endIndex; index += 1) {
+      runByIndex.set(index, run);
+    }
+  }
+
+  const units = Array.from({ length: n }, () => 0);
+  for (let index = 1; index < n; index += 1) {
+    const run = runByIndex.get(index);
+    const prevRun = runByIndex.get(index - 1);
+    const step =
+      run && prevRun === run && run.endIndex > run.startIndex
+        ? foldedWidthDays / (run.endIndex - run.startIndex)
+        : 1;
+    units[index] = units[index - 1] + step;
+  }
+
+  const foldRuns: ChartFoldRun[] = activeBase.map((run) => {
+    const startUnit = units[run.startIndex] ?? 0;
+    const endUnit = units[run.endIndex] ?? startUnit;
+    return {
+      ...run,
+      startUnit,
+      endUnit,
+      widthUnits: endUnit - startUnit,
+    };
+  });
+
+  return {
+    isFlat: false,
+    isFolded: foldRuns.length > 0,
+    units,
+    totalUnits: Math.max(0, units[n - 1] ?? 0),
+    foldRuns,
+    foldableRuns,
+    foldedDays: foldRuns.reduce((sum, run) => sum + run.days, 0),
+    foldableDays: foldableRuns.reduce((sum, run) => sum + run.days, 0),
+    totalIdleDays,
+  };
+}
+
+/** Nearest real calendar-day index for a display-unit position (fold-safe hover/pointer mapping). */
+export function nearestChartIndexForUnit(units: number[], targetUnit: number): number {
+  const n = units.length;
+  if (n === 0) return 0;
+  if (n === 1 || !Number.isFinite(targetUnit)) return 0;
+  let lo = 0;
+  let hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (units[mid] < targetUnit) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo <= 0) return 0;
+  const before = units[lo - 1];
+  const after = units[lo];
+  return Math.abs(targetUnit - before) <= Math.abs(after - targetUnit) ? lo - 1 : lo;
+}
+
+export interface FoldedXTickOptions {
+  maxTicks?: number;
+  minGapPx?: number;
+}
+
+/**
+ * Pick x-axis tick day indices from folded display positions. Folded interiors
+ * are never ticked; first/last calendar days are always included and the
+ * remaining ticks are chosen from boundary/active days with a minimum pixel gap.
+ */
+export function computeFoldedXTickIndices(
+  layout: ChartTimeLayout,
+  plotW: number,
+  options: FoldedXTickOptions = {},
+): number[] {
+  const n = layout.units.length;
+  if (n === 0) return [];
+  if (n === 1) return [0];
+
+  const safePlotW = Math.max(1, plotW);
+  const first = 0;
+  const last = n - 1;
+  const maxTicks = Math.max(2, Math.floor(options.maxTicks ?? 8));
+  const minGap = Math.max(30, options.minGapPx ?? 52);
+
+  const foldedInterior = new Set<number>();
+  for (const run of layout.foldRuns) {
+    for (let index = run.startIndex + 1; index < run.endIndex; index += 1) {
+      foldedInterior.add(index);
+    }
+  }
+
+  const candidates: number[] = [];
+  for (let index = 0; index < n; index += 1) {
+    if (!foldedInterior.has(index)) candidates.push(index);
+  }
+
+  const xOf = (index: number) => {
+    if (layout.totalUnits <= 0) return safePlotW / 2;
+    return ((layout.units[index] ?? 0) / layout.totalUnits) * safePlotW;
+  };
+
+  const tickCount = Math.max(2, Math.min(maxTicks, Math.floor(safePlotW / minGap) + 1));
+  const selected = [first];
+  const chosen = new Set<number>([first]);
+  let lastX = xOf(first);
+
+  for (let slot = 1; slot <= tickCount - 2; slot += 1) {
+    const target = (slot / (tickCount - 1)) * safePlotW;
+    let best = -1;
+    let bestDist = Infinity;
+    for (const index of candidates) {
+      if (chosen.has(index) || index === last) continue;
+      const x = xOf(index);
+      if (x < lastX + minGap - 0.01) continue;
+      if (safePlotW - x < minGap - 0.01) continue;
+      const dist = Math.abs(x - target);
+      if (dist < bestDist - 0.01) {
+        best = index;
+        bestDist = dist;
+      }
+    }
+    if (best !== -1) {
+      selected.push(best);
+      chosen.add(best);
+      lastX = xOf(best);
+    }
+  }
+
+  while (selected.length > 1 && safePlotW - xOf(selected[selected.length - 1]) < minGap - 0.01) {
+    selected.pop();
+  }
+  if (!selected.includes(last)) selected.push(last);
+
+  return selected.sort((a, b) => a - b);
+}
+
+/* ------------------------------------------------------------------ */
 /* Date presets                                                        */
 /* ------------------------------------------------------------------ */
 

@@ -53,7 +53,12 @@ describe('Foundation UI primitives & AppShell', () => {
 
   it('App shell renders navigation, local indicator, and opens Ctrl+K command palette', () => {
     render(<App />);
-    expect(screen.getByText('本地账本 · 自动保存')).toBeInTheDocument();
+    // Collapsed/icon-rail shells expose the local ledger chip by role/name;
+    // expanded desktop shells render the full label text.
+    expect(
+      screen.queryByRole('status', { name: '本地账本 · 自动保存' }) ??
+        screen.getByText('本地账本 · 自动保存'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /记一笔/ })).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
