@@ -17,7 +17,7 @@ import {
   Plus,
   Wallet,
 } from 'lucide-react';
-import { Badge, Button, InlineError, PageHeader, Panel, Spinner, useToast } from '@/components/ui';
+import { Badge, Button, InlineError, PageHeader, Spinner, useToast } from '@/components/ui';
 import { cn } from '@/lib/format';
 import { FirmSheet } from '@/features/settings/FirmSheet';
 import { CommitBar } from '@/features/import/CommitBar';
@@ -152,26 +152,12 @@ export default function ImportPage() {
   return (
     <div className="mx-auto w-full max-w-[1480px] pb-10">
       <PageHeader
-        eyebrow="IMPORT · TRADOVATE CSV"
         title="导入 Tradovate"
-        subtitle="上传 Tradovate 的 Performance 与 Cash History CSV，核对归属与类型后写入账本。"
+        subtitle="上传 Performance 与 Cash History CSV，按表头自动识别，每次导入支持整组撤销。"
         badge={
-          <Badge tone="accent" size="sm" dot>
+          <Badge tone="neutral" size="sm" mono>
             CSV
           </Badge>
-        }
-        meta={
-          <>
-            <span>按表头自动识别</span>
-            <span className="text-ink-3" aria-hidden="true">
-              /
-            </span>
-            <span>Cash History 为权威账本</span>
-            <span className="text-ink-3" aria-hidden="true">
-              /
-            </span>
-            <span>每次导入可整组撤销</span>
-          </>
         }
         actions={
           <Link to="/cash" className={LINK_BUTTON_MD}>
@@ -182,8 +168,6 @@ export default function ImportPage() {
       />
 
       <div className="space-y-4">
-        <ImportRules />
-
         {ws.bootstrapError && (
           <InlineError
             title="无法加载机构与账号列表"
@@ -197,7 +181,7 @@ export default function ImportPage() {
           <div
             role="status"
             data-testid="no-firms-callout"
-            className="flex flex-col gap-3 rounded-lg border border-warning-line bg-warning-soft/40 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-[6px] border border-warning-line bg-warning-soft/40 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-start gap-2.5">
               <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
@@ -222,127 +206,128 @@ export default function ImportPage() {
           <CommitReceipt result={ws.receipt.result} at={ws.receipt.at} onContinue={ws.clearFiles} />
         )}
 
-        <Panel
-          padding="none"
-          eyebrow="IMPORT WORKSPACE"
-          title="上传与预览"
-          subtitle="上传后自动识别并预览；归属或映射调整后会重新校验。"
-          actions={
-            <Badge tone={hasFiles ? 'accent' : 'neutral'} size="sm" mono>
-              {ws.files.length} 个文件
-            </Badge>
-          }
+        {/* Flattened Obsidian Upload & Preview Workspace (zero double-nested boxes) */}
+        <section
           data-testid="import-workspace"
+          className="space-y-3.5"
         >
-          <div className="space-y-4 p-4 sm:p-5">
-            <UploadZone onFiles={ws.addFiles} reading={ws.readingFiles} disabled={ws.committing} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="micro-label">上传与预览</span>
+              <Badge tone={hasFiles ? 'accent' : 'neutral'} size="sm" mono>
+                {ws.files.length} 个文件
+              </Badge>
+            </div>
+            <ImportRules />
+          </div>
 
-            <SelectedFilesBar
-              files={ws.files}
-              onRemove={ws.removeFile}
-              onClear={ws.clearFiles}
-              disabled={ws.committing}
-            />
+          <UploadZone onFiles={ws.addFiles} reading={ws.readingFiles} disabled={ws.committing} />
 
-            {hasFiles && (
-              <div className="space-y-4">
-                {ws.isRefreshing && (
-                  <div className="flex items-center gap-2 text-xs text-ink-3" role="status" aria-live="polite">
-                    <Spinner size="xs" />
-                    正在重新计算预览…
-                  </div>
-                )}
+          <SelectedFilesBar
+            files={ws.files}
+            onRemove={ws.removeFile}
+            onClear={ws.clearFiles}
+            disabled={ws.committing}
+          />
 
-                {showFirstLoad && <PreviewSkeleton fileCount={ws.files.length} />}
+          {hasFiles && (
+            <div className="space-y-4">
+              {ws.isRefreshing && (
+                <div className="flex items-center gap-2 text-xs text-ink-3" role="status" aria-live="polite">
+                  <Spinner size="xs" />
+                  正在重新计算预览…
+                </div>
+              )}
 
-                {preview && !ws.previewError && (
-                  <div
-                    className={cn(
-                      'space-y-4 transition-opacity duration-150',
-                      ws.isRefreshing && 'opacity-75',
-                    )}
-                    aria-busy={ws.isRefreshing || undefined}
-                  >
-                    <PreviewSummary
-                      preview={preview}
-                      fileCount={preview.files.length}
-                      warnings={summaryWarnings}
-                      fresh={ws.previewFresh}
-                    />
+              {showFirstLoad && <PreviewSkeleton fileCount={ws.files.length} />}
 
-                    {preview.files.length > 0 && (
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="micro-label">文件明细 · {preview.files.length}</span>
-                          <span className="text-xs text-ink-3">
-                            识别结果按表头判定；每个文件的错误、警告与按日预览如下
-                          </span>
-                        </div>
-                        {preview.files.map((file, index) => (
-                          <PreviewFileCard
-                            key={`${file.fileName}-${index}`}
-                            file={file}
-                            accounts={accounts}
-                            newAccountOptions={newAccountOptions}
-                            assignment={ws.performanceAssignments[file.fileName]}
-                            onAssign={ws.setPerformanceAssignment}
-                          />
-                        ))}
+              {preview && !ws.previewError && (
+                <div
+                  className={cn(
+                    'space-y-4 transition-opacity duration-150',
+                    ws.isRefreshing && 'opacity-75',
+                  )}
+                  aria-busy={ws.isRefreshing || undefined}
+                >
+                  <PreviewSummary
+                    preview={preview}
+                    fileCount={preview.files.length}
+                    warnings={summaryWarnings}
+                    fresh={ws.previewFresh}
+                  />
+
+                  {preview.files.length > 0 && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="micro-label">文件明细 · {preview.files.length}</span>
+                        <span className="text-xs text-ink-3">
+                          识别结果按表头判定；每个文件的错误、警告与按日预览如下
+                        </span>
                       </div>
-                    )}
+                      {preview.files.map((file, index) => (
+                        <PreviewFileCard
+                          key={`${file.fileName}-${index}`}
+                          file={file}
+                          accounts={accounts}
+                          newAccountOptions={newAccountOptions}
+                          assignment={ws.performanceAssignments[file.fileName]}
+                          onAssign={ws.setPerformanceAssignment}
+                        />
+                      ))}
+                    </div>
+                  )}
 
-                    <ExternalAccountsPanel
-                      externalAccounts={preview.externalAccounts}
-                      resolutions={ws.resolutions}
-                      firms={firms}
-                      accountTypes={accountTypes}
-                      accounts={accounts}
-                      onSetResolution={ws.setResolution}
-                      onCreateFirm={() => setFirmSheetOpen(true)}
-                    />
+                  <ExternalAccountsPanel
+                    externalAccounts={preview.externalAccounts}
+                    resolutions={ws.resolutions}
+                    firms={firms}
+                    accountTypes={accountTypes}
+                    accounts={accounts}
+                    onSetResolution={ws.setResolution}
+                    onCreateFirm={() => setFirmSheetOpen(true)}
+                  />
 
-                    <UnknownCashTypesPanel
-                      types={ws.unknownCashTypes}
-                      mappings={ws.typeMappings}
-                      onChange={ws.setTypeMapping}
-                    />
+                  <UnknownCashTypesPanel
+                    types={ws.unknownCashTypes}
+                    mappings={ws.typeMappings}
+                    onChange={ws.setTypeMapping}
+                  />
 
-                    <CommitBar
-                      preview={preview}
-                      canCommit={ws.canCommit}
-                      committing={ws.committing}
-                      refreshing={ws.previewLoading}
-                      commitError={ws.commitError}
-                      onCommit={() => void ws.commit()}
-                      onClear={ws.clearFiles}
-                    />
-                  </div>
-                )}
+                  <CommitBar
+                    preview={preview}
+                    canCommit={ws.canCommit}
+                    committing={ws.committing}
+                    refreshing={ws.previewLoading}
+                    commitError={ws.commitError}
+                    onCommit={() => void ws.commit()}
+                    onClear={ws.clearFiles}
+                  />
+                </div>
+              )}
 
-                {ws.previewError && (
-                  <div className="space-y-3">
-                    {ws.commitError && (
-                      <InlineError title="导入未完成" message={ws.commitError} compact />
-                    )}
-                    <InlineError
-                      title="预览生成失败"
-                      message={ws.previewError}
-                      onRetry={ws.retryPreview}
-                    />
-                  </div>
-                )}
-
-                {!preview && !ws.previewError && !showFirstLoad && (
+              {ws.previewError && (
+                <div className="space-y-3">
+                  {ws.commitError && (
+                    <InlineError title="导入未完成" message={ws.commitError} compact />
+                  )}
                   <InlineError
-                    title="预览尚未生成"
-                    message="没有拿到预览结果，请重试以重新校验当前文件。"
+                    title="预览生成失败"
+                    message={ws.previewError}
                     onRetry={ws.retryPreview}
                   />
-                )}
-              </div>
-            )}
-          </div>
-        </Panel>
+                </div>
+              )}
+
+              {!preview && !ws.previewError && !showFirstLoad && (
+                <InlineError
+                  title="预览尚未生成"
+                  message="没有拿到预览结果，请重试以重新校验当前文件。"
+                  onRetry={ws.retryPreview}
+                />
+              )}
+            </div>
+          )}
+        </section>
 
         <ImportHistory
           groups={ws.history}

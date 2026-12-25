@@ -18,18 +18,18 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-accent text-[#090B0E] border border-transparent font-medium hover:bg-accent-hover active:bg-[#D9A54C] disabled:bg-accent/45 disabled:text-[#090B0E]/70',
+    'bg-accent text-[#0D0D0C] border border-transparent font-semibold hover:bg-accent-hover active:bg-[#E2DFD8] disabled:bg-accent/45 disabled:text-[#0D0D0C]/70',
   secondary:
-    'bg-surface-2 text-ink border border-line-strong hover:bg-surface-3 hover:border-white/22 active:bg-surface-4',
+    'bg-surface-2 text-ink border border-line hover:bg-surface-3 hover:border-line-strong active:bg-surface-4',
   outline:
-    'bg-transparent text-ink-2 border border-line-strong hover:bg-surface-2 hover:text-ink active:bg-surface-3',
-  /** Tonal brand button: tinted amber surface + accent text; quieter than primary. */
+    'bg-transparent text-ink-2 border border-line hover:bg-surface-2 hover:text-ink hover:border-line-strong active:bg-surface-3',
+  /** Tonal button: restrained bone surface + crisp bone ink. */
   tonal:
-    'bg-accent-soft text-accent font-medium border border-accent-line hover:bg-accent/20 hover:border-accent/50 hover:text-accent-hover active:bg-accent/25',
+    'bg-accent-soft text-ink font-medium border border-accent-line hover:bg-accent/18 hover:border-accent/40 active:bg-accent/24',
   ghost:
-    'bg-transparent text-ink-2 border border-transparent hover:bg-white/[0.055] hover:text-ink active:bg-white/[0.09]',
+    'bg-transparent text-ink-2 border border-transparent hover:bg-white/[0.05] hover:text-ink active:bg-white/[0.08]',
   danger:
-    'bg-loss-soft text-[#FF8585] border border-loss-line hover:bg-loss/22 hover:text-ink active:bg-loss/30',
+    'bg-loss-soft text-loss border border-loss-line hover:bg-loss/22 hover:text-ink active:bg-loss/30',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
