@@ -26,11 +26,11 @@ interface StatCardProps {
 
 function StatCard({ label, value, valueClass, hint, children }: StatCardProps) {
   return (
-    <div className="flex min-w-0 flex-col rounded-lg border border-line bg-surface-1 px-4 py-3.5">
+    <div className="flex min-w-0 flex-col px-4 py-3.5">
       <KpiLabel hint={hint}>{label}</KpiLabel>
       <div
         className={cn(
-          'mt-1 font-mono text-[22px] leading-7 font-semibold tracking-tight tabular-nums sm:text-2xl',
+          'mt-1.5 font-mono text-[22px] leading-7 font-light tracking-[-0.03em] tabular-nums sm:text-[26px]',
           valueClass ?? 'text-ink',
         )}
       >
@@ -68,11 +68,14 @@ export function KpiStrip({ detail }: { detail: AccountDetail }) {
   const hasRefund = detail.costs.some((c) => c.category === 'refund');
 
   return (
-    <section aria-label="账号关键指标" className="space-y-3">
-      {/* Hero + three secondary numbers */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1.08fr)_minmax(0,1fr)_minmax(0,1.17fr)]">
+    <section
+      aria-label="账号关键指标"
+      className="overflow-hidden rounded-[6px] border border-line bg-surface-1 shadow-[inset_0_1px_0_rgba(245,243,238,0.03)]"
+    >
+      {/* Unified Obsidian Telemetry Deck */}
+      <div className="grid grid-cols-1 divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1.08fr)_minmax(0,1fr)_minmax(0,1.17fr)]">
         {/* 已落袋净收益：cash equation + cash ROI */}
-        <div className="flex min-w-0 flex-col rounded-lg border border-line-strong bg-surface-2/60 px-4 py-3 md:col-span-3 xl:col-span-1">
+        <div className="flex min-w-0 flex-col bg-surface-2/40 px-5 py-4 md:col-span-3 md:border-b md:border-line xl:col-span-1 xl:border-b-0">
           <KpiLabel
             hint={
               <InfoHint
@@ -85,7 +88,7 @@ export function KpiStrip({ detail }: { detail: AccountDetail }) {
           </KpiLabel>
           <div
             className={cn(
-              'mt-1 font-mono text-[30px] leading-9 font-semibold tracking-tight tabular-nums sm:text-[32px]',
+              'mt-1.5 font-mono text-[32px] leading-9 font-light tracking-[-0.04em] tabular-nums sm:text-[36px]',
               pnlTextClass(s.cashNetCents),
             )}
           >
@@ -218,7 +221,7 @@ export function KpiStrip({ detail }: { detail: AccountDetail }) {
       </div>
 
       {/* Compact trading performance + balance strip */}
-      <div className="rounded-lg border border-line bg-surface-1 px-4 py-3">
+      <div className="border-t border-line bg-canvas/45 px-5 py-3">
         <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-3">
           <div className="min-w-0">
             <KpiLabel

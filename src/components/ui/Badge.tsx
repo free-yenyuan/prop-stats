@@ -91,7 +91,7 @@ export function Badge({
 
 const ACCOUNT_STATUS_TONES: Record<AccountStatus, BadgeTone> = {
   eval: 'info',
-  funded: 'accent',
+  funded: 'warning',
   live: 'profit',
   blown: 'loss',
   closed: 'neutral',

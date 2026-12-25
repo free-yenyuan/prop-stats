@@ -219,6 +219,12 @@ function QuickAddMenu({ touch = false }: { touch?: boolean }) {
 
   const quickEntries = [
     {
+      to: '/accounts?new=pnl',
+      label: '记每日盈亏（Copytrade）',
+      desc: '支持同日同盈亏一次同步录入多个账号',
+      icon: <ArrowLeftRight className="h-4 w-4 text-profit" aria-hidden="true" />,
+    },
+    {
       to: '/cash?new=cost',
       label: '记成本',
       desc: '报名、激活、重置、月费或退款',
@@ -255,14 +261,14 @@ function QuickAddMenu({ touch = false }: { touch?: boolean }) {
     <div ref={wrapRef} className="relative">
       <Button
         ref={triggerRef}
-        variant="tonal"
-        size="md"
+        variant="primary"
+        size="sm"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => (open ? closeMenu(false) : setOpen(true))}
         onKeyDown={handleTriggerKeyDown}
-        className={cn(touch && 'min-h-11')}
+        className={cn('h-8 px-3', touch && 'min-h-11')}
         icon={<Plus className="h-3.5 w-3.5 stroke-[2.4]" aria-hidden="true" />}
         rightIcon={
           <ChevronDown
@@ -460,11 +466,10 @@ function SidebarContent({
 
 export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
-  // Desktop >= 1120px (232px full sidebar); Tablet 820px..1119px (64px icon rail); Mobile < 820px (drawer)
-  const isWideDesktop = useMediaQuery('(min-width: 1120px)', true);
   const isTabletOrUp = useMediaQuery('(min-width: 820px)', true);
   const isMobile = !isTabletOrUp;
-  const isIconRail = isTabletOrUp && !isWideDesktop;
+  // Obsidian Chronometer: 56px milled icon spine on desktop/tablet; drawer on <820px
+  const isIconRail = isTabletOrUp;
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -509,13 +514,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full bg-canvas text-ink">
-      {/* Desktop / Tablet Persistent Sidebar */}
+      {/* Desktop / Tablet Persistent 56px Milled Icon Spine */}
       {!isMobile && (
         <aside
           aria-label="侧边导航栏"
           className={cn(
             'sticky top-0 h-screen shrink-0 border-r border-line bg-sidebar transition-[width] duration-150',
-            isIconRail ? 'w-16' : 'w-[232px]',
+            isIconRail ? 'w-14' : 'w-[220px]',
           )}
         >
           <SidebarContent collapsed={isIconRail} pathname={location.pathname} />
@@ -551,9 +556,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Column */}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-canvas/92 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
-          {/* Left: Mobile Trigger + Context / Breadcrumb */}
+        {/* Top Command Strip */}
+        <header className="sticky top-0 z-30 flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur-xs sm:px-6 lg:px-7">
+          {/* Left: Mobile Trigger + Compact Breadcrumb */}
           <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             {isMobile && (
               <IconButton
@@ -567,6 +572,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
 
             <nav aria-label="当前位置" className="flex min-w-0 items-center gap-2">
+              <span className="hidden font-mono text-[11px] font-semibold tracking-[0.14em] text-ink-3 uppercase md:inline">
+                PROPSTATS
+              </span>
+              <span
+                aria-hidden="true"
+                className="hidden font-mono text-[11px] text-ink-4 md:inline"
+              >
+                //
+              </span>
               {routeMeta.parentTo && routeMeta.parentLabel && (
                 <>
                   <Link
@@ -578,29 +592,38 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
                 </>
               )}
-              <span className="shrink-0 whitespace-nowrap text-[14px] font-semibold tracking-tight text-ink">
+              <span className="shrink-0 whitespace-nowrap text-[13.5px] font-semibold tracking-tight text-ink">
                 {routeMeta.section}
               </span>
-              {/* Subtitle only from lg (1024+) so 768 breadcrumbs stay title-only. */}
               <span
-                aria-hidden="true"
-                className="hidden h-3.5 w-px shrink-0 bg-line-strong lg:inline-block"
-              />
-              <span className="hidden truncate text-xs text-ink-3 lg:inline-block">
-                {routeMeta.subtitle}
+                className="hidden font-mono text-[11px] text-ink-3 tabular-nums xl:inline-block ml-1.5"
+                aria-label="本地日期"
+              >
+                {dateLabel}
               </span>
             </nav>
           </div>
 
-          {/* Right: Date + Display Currency + Command Palette + Import / New Account + Quick Add */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <span
-              className="hidden font-mono text-xs text-ink-3 tabular-nums xl:inline-block mr-0.5"
-              aria-label="本地日期"
-            >
-              {dateLabel}
+          {/* Center: Raycast-style Milled Command Well */}
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="打开命令面板 (Ctrl+K)"
+            className={cn(
+              'hidden h-8 w-full max-w-[300px] cursor-pointer items-center justify-between gap-2 rounded-[5px] border border-line bg-surface-1 px-3 text-xs whitespace-nowrap text-ink-3 transition-terminal hover:border-line-strong hover:bg-surface-2 hover:text-ink-2 lg:inline-flex',
+            )}
+          >
+            <span className="inline-flex items-center gap-2 truncate">
+              <Search className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
+              <span className="truncate">搜索页面、账号或快捷操作…</span>
             </span>
+            <kbd className="shrink-0 rounded-[3px] border border-line bg-surface-2 px-1.5 py-px font-mono text-[11px] text-ink-2">
+              Ctrl K
+            </kbd>
+          </button>
 
+          {/* Right: Display Currency + Mobile Search + Import CSV + Primary Quick Add */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <CurrencySwitch touch={isMobile} />
 
             <button
@@ -608,29 +631,25 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setPaletteOpen(true)}
               aria-label="打开命令面板 (Ctrl+K)"
               className={cn(
-                'inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-line bg-surface-1 px-2.5 text-xs whitespace-nowrap text-ink-2 transition-terminal hover:border-line-strong hover:bg-surface-2 hover:text-ink',
+                'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[5px] border border-line bg-surface-1 px-2.5 text-xs whitespace-nowrap text-ink-2 transition-terminal hover:border-line-strong hover:bg-surface-2 hover:text-ink lg:hidden',
                 isMobile && 'min-h-11',
               )}
             >
               <Search className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
-              <span className="hidden shrink-0 text-ink-3 sm:inline">
-                <span className="xl:hidden">搜索页面</span>
-                <span className="hidden xl:inline">搜索页面…</span>
-              </span>
-              <kbd className="hidden shrink-0 rounded border border-line-strong bg-surface-2 px-1.5 py-px font-mono text-[11px] text-ink-2 sm:inline">
+              <kbd className="hidden shrink-0 rounded border border-line bg-surface-2 px-1.5 py-px font-mono text-[11px] text-ink-2 sm:inline">
                 Ctrl K
               </kbd>
             </button>
 
             <Link
-              to="/accounts?new=1"
+              to="/import"
               className={cn(
-                'hidden h-9 items-center gap-1.5 rounded-md border border-line-strong bg-surface-2 px-3 text-xs font-medium text-ink transition-terminal hover:bg-surface-3 active:bg-surface-4 md:inline-flex',
+                'hidden h-8 items-center gap-1.5 rounded-[5px] border border-line bg-transparent px-3 text-xs font-medium text-ink-2 transition-terminal hover:border-line-strong hover:bg-surface-2 hover:text-ink md:inline-flex',
                 isMobile && 'min-h-11',
               )}
             >
-              <PlusCircle className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-              <span>新建账号</span>
+              <Upload className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
+              <span>导入 CSV</span>
             </Link>
 
             <QuickAddMenu touch={isMobile} />
@@ -639,7 +658,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Main Workspace */}
         <main className="terminal-backdrop min-w-0 flex-1">
-          <div className="mx-auto w-full max-w-[1480px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
+          <div className="mx-auto w-full max-w-[1480px] px-4 py-4 sm:px-6 sm:py-5 lg:px-7 lg:py-5">
             <ErrorBoundary resetKey={location.pathname}>{children}</ErrorBoundary>
           </div>
         </main>

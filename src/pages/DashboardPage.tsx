@@ -61,32 +61,25 @@ export default function DashboardPage() {
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-[1480px] pb-8">
-      <header className="mb-2.5 border-b border-line pb-2.5">
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1.5">
-          <div className="min-w-0">
-            <div className="micro-label text-accent">TRADING DESK · OVERVIEW</div>
-            <h1 className="mt-0.5 text-[20px] leading-tight font-semibold tracking-tight text-ink sm:text-[22px]">
-              交易台总览
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-3 sm:justify-end">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-profit" aria-hidden="true" />
-              {fxMeta}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>账号与动态不随区间变化</span>
-          </div>
-        </div>
-      </header>
-
       {bootstrapLoading ? (
         <DashboardSkeleton includeFilter />
       ) : bootstrapFailed ? (
         <DashboardError message={bootstrap.error} onRetry={reloadBootstrap} />
       ) : hasAccounts ? (
         <>
-          <DateRangeFilter range={range} />
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0 flex-1">
+              <DateRangeFilter range={range} />
+            </div>
+            <div className="hidden items-center gap-x-2 text-[11px] text-ink-3 xl:flex">
+              <span className="inline-flex items-center gap-1.5 font-mono">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-profit" aria-hidden="true" />
+                {fxMeta}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>账号与动态不随区间变化</span>
+            </div>
+          </div>
           <DashboardView
             key={`${range.from ?? 'all'}:${range.to ?? 'all'}`}
             from={range.from}

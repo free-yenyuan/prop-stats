@@ -28,9 +28,9 @@ const PADDING_CLASSES: Record<PanelPadding, string> = {
 };
 
 const TONE_CLASSES: Record<PanelTone, string> = {
-  default: 'bg-surface-1 border-line',
-  raised: 'bg-surface-2 border-line-strong',
-  subtle: 'bg-surface-1/65 border-line-subtle',
+  default: 'bg-surface-1 border-line shadow-[inset_0_1px_0_rgba(245,243,238,0.03)]',
+  raised: 'bg-surface-2 border-line-strong shadow-[inset_0_1px_0_rgba(245,243,238,0.04)]',
+  subtle: 'bg-surface-1/60 border-line-subtle',
   accent: 'bg-surface-1 border-accent-line',
   danger: 'bg-surface-1 border-loss-line',
 };
@@ -65,7 +65,7 @@ export const Panel = forwardRef<HTMLDivElement, PanelProps>(function Panel(
     <section
       ref={ref}
       className={cn(
-        'min-w-0 rounded-lg border',
+        'min-w-0 rounded-[6px] border',
         TONE_CLASSES[tone],
         className,
       )}
@@ -74,7 +74,7 @@ export const Panel = forwardRef<HTMLDivElement, PanelProps>(function Panel(
       {hasHeader && (
         <div
           className={cn(
-            'flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5',
+            'flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3',
             headerClassName,
           )}
         >

@@ -107,21 +107,21 @@ test.describe('Dashboard cockpit layout — cash flows, responsive, multi-firm, 
     await expect(hero.getByTestId('cash-roi')).toHaveText('+417.2%');
     await expect(hero.getByTestId('cash-roi')).toHaveClass(/text-profit/);
     await expect(hero).toContainText('净流入');
-    await expect(hero).toContainText('实际到账 $900.00');
-    await expect(hero).toContainText('已支付成本 $174.00');
-    await expect(hero).toContainText('已落袋 +$726.00');
-    // Cash cells: paid (green when >0), costs (neutral), pending (warning when >0).
+    await expect(hero).toContainText('实收 $900.00');
+    await expect(hero).toContainText('成本 $174.00');
+    await expect(hero).toContainText('+$726.00');
+    // Cash cells: cost, paid, pending in calibrated gauge order.
     const cashCells = hero.locator('.grid.grid-cols-3 > div');
-    await expect(cashCells.nth(0)).toContainText('实际到账出金');
-    await expect(cashCells.nth(0)).toContainText('+$900.00');
-    await expect(cashCells.nth(1)).toContainText('已支付成本');
-    await expect(cashCells.nth(1)).toContainText('$174.00');
+    await expect(cashCells.nth(0)).toContainText('已支付成本');
+    await expect(cashCells.nth(0)).toContainText('$174.00');
+    await expect(cashCells.nth(1)).toContainText('实际到账出金');
+    await expect(cashCells.nth(1)).toContainText('+$900.00');
     await expect(cashCells.nth(2)).toContainText('在途出金');
     await expect(cashCells.nth(2)).toContainText('$500.00');
     // Costs > 0: the cost-net P&L lines now render.
-    await expect(hero).toContainText('分成前净收益（扣成本）');
+    await expect(hero).toContainText('扣成本（前）');
     await expect(hero).toContainText('+$1,691.25');
-    await expect(hero).toContainText('分成后净收益（扣成本）');
+    await expect(hero).toContainText('扣成本（后）');
     await expect(hero).toContainText('+$1,504.72');
     await expect(hero).toContainText('+$1,865.25');
     await expect(hero).toContainText('+$1,678.72');

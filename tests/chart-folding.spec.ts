@@ -90,9 +90,19 @@ const chartOf = (page: Page) => chartPanel(page).getByTestId('cumulative-chart')
 const normalize = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 async function linePathXs(chart: Locator): Promise<number[]> {
-  return chart.locator('svg path[fill="none"]').first().evaluate((el) => {
+  return chart.locator('svg path[fill="none"]:not([data-testid="chart-compare-line"])').first().evaluate((el) => {
     const d = el.getAttribute('d') ?? '';
-    return Array.from(d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)).map((m) => Number(m[1]));
+    const xs: number[] = [];
+    for (const m of d.matchAll(/([MLC])([^MLCZ]+)/g)) {
+      const cmd = m[1];
+      const nums = Array.from(m[2].matchAll(/-?[\d.]+/g)).map((n) => Number(n[0]));
+      if (cmd === 'M' || cmd === 'L') {
+        for (let i = 0; i + 1 < nums.length; i += 2) xs.push(nums[i]);
+      } else if (cmd === 'C') {
+        for (let i = 4; i + 1 < nums.length; i += 6) xs.push(nums[i]);
+      }
+    }
+    return xs;
   });
 }
 

@@ -265,15 +265,15 @@ export function DailyPnlTape({ rows, className }: DailyPnlTapeProps) {
                     </div>
 
                     <div
-                      className="relative h-2.5 w-full max-w-[260px] overflow-hidden rounded-[2px] bg-surface-2/80"
+                      className="relative h-2 w-full max-w-[260px] overflow-hidden rounded-full bg-canvas/85"
                       aria-hidden="true"
                     >
-                      <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white/[0.18]" />
+                      <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white/[0.16]" />
                       {post !== 0 && (
                         <span
                           className={cn(
-                            'absolute top-[2px] bottom-[2px] rounded-[2px]',
-                            post > 0 ? 'bg-profit/85' : 'bg-loss/85',
+                            'absolute top-[1.5px] bottom-[1.5px] rounded-full',
+                            post > 0 ? 'bg-profit/90' : 'bg-loss/90',
                           )}
                           style={barStyle}
                         />

@@ -61,6 +61,17 @@ const COMMAND_ITEMS: ReadonlyArray<CommandItem> = [
     tone: 'profit',
   },
   {
+    id: 'act-new-pnl',
+    group: 'actions',
+    label: '记每日盈亏（Copytrade）',
+    description: '手工录入当日分成前盈亏，支持一次同步勾选多个账号',
+    to: '/accounts?new=pnl',
+    routeBadge: '批量记收益',
+    keywords: '记收益 每日盈亏 手工收益 copytrade 跟单 批量 pnl manual',
+    icon: <ArrowLeftRight className="h-4 w-4 text-profit" aria-hidden="true" />,
+    tone: 'profit',
+  },
+  {
     id: 'act-new-account',
     group: 'actions',
     label: '新建账号',

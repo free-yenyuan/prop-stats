@@ -110,10 +110,10 @@ test.describe('Cash ROI replaces 回本 (mock)', () => {
       expect(text, `route ${hash} must not render 回本`).not.toContain('回本');
     }
 
-    // AppShell dashboard subtitle now mentions 现金 ROI.
+    // Dashboard hero mentions 现金 ROI.
     await navigateHash(page, '#/');
     await waitForSettled(page);
-    await expect(page.locator('header').first()).toContainText('现金 ROI');
+    await expect(page.locator('main')).toContainText('现金 ROI');
 
     // Command palette 总览 description mentions 现金 ROI.
     await page.keyboard.press('Control+k');

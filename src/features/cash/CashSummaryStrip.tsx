@@ -32,20 +32,6 @@ const VALUE_TONE: Record<ValueTone, string> = {
   neutral: 'text-ink',
 };
 
-const BAR_TONE: Record<AccentTone, string> = {
-  profit: 'bg-profit/55',
-  loss: 'bg-loss/55',
-  warning: 'bg-warning/55',
-  neutral: 'bg-line-strong',
-};
-
-const ICON_TONE: Record<AccentTone, string> = {
-  profit: 'text-profit',
-  loss: 'text-loss',
-  warning: 'text-warning',
-  neutral: 'text-ink-3',
-};
-
 function MetricCard({
   metric,
   label,
@@ -53,7 +39,6 @@ function MetricCard({
   caption,
   valueTone,
   accentTone,
-  icon,
   ariaLabel,
 }: {
   metric: string;
@@ -70,24 +55,27 @@ function MetricCard({
       data-metric={metric}
       role="group"
       aria-label={ariaLabel}
-      className="relative overflow-hidden rounded-lg border border-line bg-surface-1 px-4 py-3.5 transition-terminal hover:border-line-strong"
+      className="relative px-4 py-3.5 transition-terminal hover:bg-surface-2/40"
     >
-      <span aria-hidden="true" className={cn('absolute inset-x-0 top-0 h-[2px]', BAR_TONE[accentTone])} />
-      <div className="flex items-center justify-between gap-2">
-        <span className="micro-label">{label}</span>
+      <div className="flex items-center gap-2">
         <span
           aria-hidden="true"
           className={cn(
-            'inline-flex h-6 w-6 items-center justify-center rounded-md border border-line-subtle bg-surface-2/70',
-            ICON_TONE[accentTone],
+            'h-1.5 w-1.5 shrink-0 rounded-full',
+            accentTone === 'profit'
+              ? 'bg-profit'
+              : accentTone === 'loss'
+                ? 'bg-loss'
+                : accentTone === 'warning'
+                  ? 'bg-warning'
+                  : 'bg-ink-4',
           )}
-        >
-          {icon}
-        </span>
+        />
+        <span className="micro-label">{label}</span>
       </div>
       <div
         className={cn(
-          'mt-2.5 truncate font-mono text-[22px] leading-none font-medium tracking-tight tabular-nums sm:text-[25px]',
+          'mt-2 truncate font-mono text-[24px] leading-none font-light tracking-[-0.03em] tabular-nums sm:text-[28px]',
           VALUE_TONE[valueTone],
         )}
         title={value}
@@ -158,7 +146,7 @@ export function CashSummaryStrip({
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-[6px] border border-line bg-surface-1 shadow-[inset_0_1px_0_rgba(245,243,238,0.03)] lg:grid-cols-4 lg:divide-y-0">
         <MetricCard
           metric="costs"
           label="已支付成本"

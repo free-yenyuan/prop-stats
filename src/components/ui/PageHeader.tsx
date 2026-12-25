@@ -36,7 +36,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'mb-6 flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between',
+        'mb-4 flex flex-col gap-3 border-b border-line pb-3.5 sm:flex-row sm:items-center sm:justify-between',
         className,
       )}
     >
@@ -44,21 +44,20 @@ export function PageHeader({
         {backTo && (
           <Link
             to={backTo}
-            className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-ink-3 transition-terminal hover:text-ink"
+            className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-ink-3 transition-terminal hover:text-ink"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{backLabel}</span>
           </Link>
         )}
-        {eyebrow && <div className="micro-label mb-1">{eyebrow}</div>}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-[22px]">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h1 className="text-[17px] font-semibold tracking-tight text-ink sm:text-[18px]">
             {title}
           </h1>
           {badge}
+          {sub && <p className="text-xs text-ink-3">{sub}</p>}
         </div>
-        {sub && <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-ink-2">{sub}</p>}
-        {meta && <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-3">{meta}</div>}
+        {meta && <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-ink-3">{meta}</div>}
       </div>
       {actionSlot && (
         <div className="flex shrink-0 flex-wrap items-center gap-2">{actionSlot}</div>

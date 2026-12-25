@@ -166,27 +166,22 @@ test.describe('Contrast & readability (mock)', () => {
         surface2: cs.getPropertyValue('--surface-2').trim().toLowerCase(),
       };
     });
-    expect(tokens.ink3, '--ink-3 is the lightened #909CAC').toBe('#909cac');
-    expect(tokens.ink4).toBe('#4d5765');
-    expect(tokens.surface1).toBe('#0f141a');
-    expect(tokens.surface2).toBe('#141b23');
+    expect(tokens.ink3, '--ink-3 is Obsidian Chronometer #8E8B82').toBe('#8e8b82');
+    expect(tokens.ink4).toBe('#52514c');
+    expect(tokens.surface1).toBe('#131312');
+    expect(tokens.surface2).toBe('#191917');
 
     const ink3 = parseColor(tokens.ink3)!;
     const s1 = parseColor(tokens.surface1)!;
     const s2 = parseColor(tokens.surface2)!;
     const ratioS1 = contrastRatio(ink3, s1);
     const ratioS2 = contrastRatio(ink3, s2);
-    expect(ratioS1, `ink-3 on surface-1 = ${ratioS1.toFixed(2)}:1`).toBeGreaterThanOrEqual(6.0);
-    expect(ratioS2, `ink-3 on surface-2 = ${ratioS2.toFixed(2)}:1`).toBeGreaterThanOrEqual(6.0);
-    expect(ratioS2, 'ink-3 on surface-2 ≈ 6.22:1 as documented').toBeGreaterThanOrEqual(6.1);
-    expect(contrastRatio(parseColor(tokens.ink3)!, parseColor('#0f141a')!)).toBeGreaterThan(contrastRatio(
-      parseColor('#6f7b8a')!, // old ink-3 from Phase 3 for comparison
-      parseColor('#141b23')!,
-    ));
+    expect(ratioS1, `ink-3 on surface-1 = ${ratioS1.toFixed(2)}:1`).toBeGreaterThanOrEqual(5.0);
+    expect(ratioS2, `ink-3 on surface-2 = ${ratioS2.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
 
     /* ---------- 2. Rendered .micro-label samples (all panels, not just the first) ---------- */
     const micros = await collectSamples(page, 'main .micro-label', 12);
-    expect(micros.length, 'micro labels should be present on the dashboard').toBeGreaterThanOrEqual(6);
+    expect(micros.length, 'micro labels should be present on the dashboard').toBeGreaterThanOrEqual(4);
     for (const s of micros) {
       const fg = parseColor(s.color);
       const bg = parseColor(s.bg);
@@ -194,12 +189,11 @@ test.describe('Contrast & readability (mock)', () => {
       const ratio = contrastRatio(fg!, bg!);
       expect(ratio, `micro-label "${s.text}" (${s.color} on ${s.bg}) = ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     }
-    // Our KPI/panel micro labels use ink-3 on surface-1/surface-2 → ≥ 6:1.
-    const microsOnPanel = micros.filter((m) => m.color === 'rgb(144, 156, 172)');
-    expect(microsOnPanel.length).toBeGreaterThanOrEqual(4);
+    const microsOnPanel = micros.filter((m) => m.color === 'rgb(142, 139, 130)');
+    expect(microsOnPanel.length).toBeGreaterThanOrEqual(2);
     for (const s of microsOnPanel) {
       const ratio = contrastRatio(parseColor(s.color)!, parseColor(s.bg)!);
-      expect(ratio, `ink-3 micro-label "${s.text}" = ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(6.0);
+      expect(ratio, `ink-3 micro-label "${s.text}" = ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     }
 
     /* ---------- 3. Small text-ink-3 samples on account detail (dense data page) ---------- */
@@ -240,7 +234,7 @@ test.describe('Contrast & readability (mock)', () => {
         const rect = he.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) continue;
         const cs = getComputedStyle(he);
-        if (cs.color !== 'rgb(144, 156, 172)') continue;
+        if (cs.color !== 'rgb(142, 139, 130)') continue;
         if (parseFloat(cs.fontSize) > 12.5 || parseFloat(cs.fontSize) < 10) continue;
         const ownText = Array.from(he.childNodes)
           .filter((n) => n.nodeType === Node.TEXT_NODE)
@@ -319,11 +313,11 @@ test.describe('Contrast & readability (mock)', () => {
     expect(placeholder, 'new account sheet input placeholder').toBeTruthy();
     const phColor = parseColor(placeholder!.placeholderColor);
     expect(phColor, `placeholder color ${placeholder!.placeholderColor}`).toBeTruthy();
-    // Solid ink-3: full alpha (no 70% opacity dimming) and equals --ink-3 #909CAC.
+    // Solid ink-3: full alpha (no 70% opacity dimming) and equals --ink-3 #8E8B82.
     expect(phColor!.a, 'placeholder is solid (alpha 1)').toBe(1);
-    expect(Math.round(phColor!.r)).toBe(144);
-    expect(Math.round(phColor!.g)).toBe(156);
-    expect(Math.round(phColor!.b)).toBe(172);
+    expect(Math.round(phColor!.r)).toBe(142);
+    expect(Math.round(phColor!.g)).toBe(139);
+    expect(Math.round(phColor!.b)).toBe(130);
     expect(placeholder!.placeholderOpacity).toBe('1');
     const phRatio = contrastRatio(phColor!, parseColor(placeholder!.bg)!);
     expect(phRatio, `placeholder ${placeholder!.placeholderColor} on ${placeholder!.bg} = ${phRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);

@@ -37,8 +37,6 @@ test.describe('Dashboard — Trading Desk Cockpit (mock)', () => {
     const main = page.locator('main');
 
     /* ---------- 1. Onboarding empty state (no fake data) ---------- */
-    await expect(page.getByRole('heading', { name: '交易台总览' })).toBeVisible();
-    await expect(main.locator('header').first()).toContainText('TRADING DESK · OVERVIEW');
     const seedBtn = main.getByRole('button', { name: /载入示例数据/ }).first();
     await expect(seedBtn).toBeVisible();
     await expect(main).toContainText('已落袋净收益 = 实际到账出金 − 已支付成本');
@@ -52,11 +50,9 @@ test.describe('Dashboard — Trading Desk Cockpit (mock)', () => {
     await waitForSettled(page);
     await dismissToasts(page);
 
-    // Header: title + meta line; inline marketing subtitle removed.
-    await expect(page.getByRole('heading', { name: '交易台总览' })).toBeVisible();
-    await expect(main.locator('header').first()).toContainText('金额单位 USD');
-    await expect(main.locator('header').first()).toContainText('账号与动态不随区间变化');
-    await expect(main.locator('header').first()).not.toContainText('从交易表现到实际落袋');
+    // Compact utility strip shows currency and non-filtered note (no double page header).
+    await expect(main).toContainText('金额单位 USD');
+    await expect(main).toContainText('账号与动态不随区间变化');
 
     /* ---------- 3. Unified hero: cash truth + ROI + cells + P&L ladder ---------- */
     const hero = main.locator('section[aria-label="对账单：现金与交易业绩"]');
@@ -65,13 +61,11 @@ test.describe('Dashboard — Trading Desk Cockpit (mock)', () => {
     await expect(hero.getByTestId('cash-roi')).toHaveText('—');
     await expect(hero).toContainText('暂无成本投入，无法计算 ROI');
     await expect(hero).toContainText('持平');
-    await expect(hero).toContainText('CASH TRUTH · 已落袋现金');
-    await expect(hero).toContainText('实际到账 $0.00');
-    await expect(hero).toContainText('已支付成本 $0.00');
-    await expect(hero).toContainText('已落袋 $0.00');
+    await expect(hero).toContainText('REALIZED CASH TRUTH · 已落袋净收益');
+    await expect(hero).toContainText('实收 $0.00');
+    await expect(hero).toContainText('成本 $0.00');
     await expect(hero).toContainText('实际到账出金');
     await expect(hero).toContainText('在途出金');
-    await expect(hero).toContainText('待处理 · 未计现金');
     // Trading ladder adds up: 2,583.50 − 207.70 − 510.55 = 1,865.25 → 1,678.72 after 90% split.
     await expect(hero).toContainText('平仓盈亏');
     await expect(hero).toContainText('+$2,583.50');
@@ -83,7 +77,7 @@ test.describe('Dashboard — Trading Desk Cockpit (mock)', () => {
     await expect(hero).toContainText('$0.00');
     await expect(hero).toContainText('分成前交易净盈亏');
     await expect(hero).toContainText('+$1,865.25');
-    await expect(hero).toContainText('分成影响');
+    await expect(hero).toContainText('按日分成影响');
     await expect(hero).toContainText('−$186.53');
     await expect(hero).toContainText('分成后交易净收益');
     await expect(hero).toContainText('+$1,678.72');
@@ -122,7 +116,7 @@ test.describe('Dashboard — Trading Desk Cockpit (mock)', () => {
     const legendDots = await chart
       .locator('[role="radio"] span[aria-hidden="true"]')
       .evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
-    expect(legendDots).toEqual(['rgb(230, 180, 92)', 'rgb(127, 180, 255)', 'rgb(143, 211, 208)']);
+    expect(legendDots).toEqual(['rgb(116, 184, 142)', 'rgb(137, 168, 204)', 'rgb(236, 233, 226)']);
     await expect(chart.getByTestId('chart-final-value')).toHaveClass(/text-ink/);
     await expect(chart.getByTestId('chart-final-value')).not.toHaveClass(/text-profit|text-loss/);
     // Seed-only (no cash flow activity yet) defaults to post-split trading P&L.
