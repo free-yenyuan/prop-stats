@@ -3,56 +3,53 @@
 :root {
   color-scheme: dark;
 
-  /* Layered graphite surfaces (no violet/lavender tint) */
-  --canvas: #090b0e;
-  --sidebar: #0c0f13;
-  --surface-1: #0f141a;
-  --surface-2: #141b23;
-  --surface-3: #1a232e;
-  --surface-4: #222d3b;
+  /* Obsidian Chronometer — Warm Matte Obsidian surfaces (Leica M11 × Linear) */
+  --canvas: #0d0d0c;
+  --sidebar: #0a0a09;
+  --surface-1: #131312;
+  --surface-2: #191917;
+  --surface-3: #21211e;
+  --surface-4: #2a2a26;
 
-  /* Hairline borders */
-  --line-subtle: rgba(255, 255, 255, 0.045);
-  --line: rgba(255, 255, 255, 0.075);
-  --line-strong: rgba(255, 255, 255, 0.14);
-  --line-accent: rgba(230, 180, 92, 0.36);
+  /* Precision hairline seams */
+  --line-subtle: rgba(245, 243, 238, 0.05);
+  --line: rgba(245, 243, 238, 0.09);
+  --line-strong: rgba(245, 243, 238, 0.16);
+  --line-accent: rgba(242, 239, 233, 0.28);
 
-  /* Ink scale
-     --ink-3: #909cac gives 6.22:1 on surface-2 and 6.64:1 on surface-1 (AA for 11px
-     micro labels); old #6f7b8a was 4.03:1 / 4.30:1. Never weaken ink-3 text with
-     opacity modifiers. --ink-4 is for decorative/disabled icons only, not readable text. */
-  --ink: #eef2f6;
-  --ink-1: #eef2f6;
-  --ink-2: #a6b0bd;
-  --ink-3: #909cac;
-  --ink-4: #4d5765;
+  /* Engraved luminance ink scale (AA+ verified on #131312 and #0d0d0c) */
+  --ink: #f5f3ee;
+  --ink-1: #f5f3ee;
+  --ink-2: #a5a299;
+  --ink-3: #8e8b82;
+  --ink-4: #52514c;
 
-  /* Semantic accents */
-  --accent: #e6b45c;
-  --accent-hover: #f0c370;
-  --accent-soft: rgba(230, 180, 92, 0.12);
-  --accent-line: rgba(230, 180, 92, 0.28);
+  /* Surgical Bone Ivory primary accent & muted anodized semantics */
+  --accent: #f2efe9;
+  --accent-hover: #ffffff;
+  --accent-soft: rgba(242, 239, 233, 0.1);
+  --accent-line: rgba(242, 239, 233, 0.24);
 
-  --profit: #43d19a;
-  --profit-soft: rgba(67, 209, 154, 0.12);
-  --profit-line: rgba(67, 209, 154, 0.28);
+  --profit: #74b88e;
+  --profit-soft: rgba(116, 184, 142, 0.12);
+  --profit-line: rgba(116, 184, 142, 0.26);
 
-  --loss: #ff6b6b;
-  --loss-soft: rgba(255, 107, 107, 0.12);
-  --loss-line: rgba(255, 107, 107, 0.28);
+  --loss: #df6b5b;
+  --loss-soft: rgba(223, 107, 91, 0.12);
+  --loss-line: rgba(223, 107, 91, 0.26);
 
-  --warning: #f2b65a;
-  --warning-soft: rgba(242, 182, 90, 0.12);
-  --warning-line: rgba(242, 182, 90, 0.28);
+  --warning: #d4ae6a;
+  --warning-soft: rgba(212, 174, 106, 0.12);
+  --warning-line: rgba(212, 174, 106, 0.26);
 
-  --info: #7fb4ff;
-  --info-soft: rgba(127, 180, 255, 0.12);
-  --info-line: rgba(127, 180, 255, 0.28);
+  --info: #89a8cc;
+  --info-soft: rgba(137, 168, 204, 0.12);
+  --info-line: rgba(137, 168, 204, 0.26);
 
   /* Motion & geometry */
   --ease-terminal: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-fast: 140ms;
-  --duration-base: 190ms;
+  --duration-base: 185ms;
 }
 
 @theme {
@@ -141,12 +138,12 @@
   }
 
   ::selection {
-    background: rgba(230, 180, 92, 0.26);
+    background: rgba(242, 239, 233, 0.22);
     color: #ffffff;
   }
 
   :focus-visible {
-    outline: 2px solid rgba(230, 180, 92, 0.82);
+    outline: 2px solid rgba(242, 239, 233, 0.72);
     outline-offset: 2px;
   }
 }
@@ -222,13 +219,14 @@ input[type="number"]::-webkit-outer-spin-button {
   background: transparent;
 }
 
-/* Subtle terminal grid backdrop for main shell header */
+/* Whisper-quiet matte obsidian dot matrix for instrument charts */
 .terminal-backdrop {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
-  background-size: 36px 36px;
-  background-position: -1px -1px;
+  background-color: var(--canvas);
+}
+
+.instrument-dots {
+  background-image: radial-gradient(rgba(245, 243, 238, 0.045) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 /* Keyframes & subtle 140-220ms motion utilities */

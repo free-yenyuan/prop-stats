@@ -7,6 +7,7 @@ import {
   Database,
   Plus,
   Search,
+  TrendingUp,
   Upload,
   WalletCards,
   X,
@@ -36,6 +37,7 @@ import { useMediaQuery } from '@/lib/hooks';
 import { AccountSheet } from '@/features/accounts/AccountSheet';
 import { AccountsCards } from '@/features/accounts/AccountsCards';
 import { FirmMark } from '@/features/accounts/FirmMark';
+import { ManualPnlSheet } from '@/features/accounts/ManualPnlSheet';
 import { StatusMenu } from '@/features/accounts/StatusMenu';
 import {
   STATUS_FILTER_LABELS,
@@ -63,20 +65,20 @@ function SummaryTile({
   hint?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-lg border border-line bg-surface-1 px-4 py-3.5">
+    <div className="flex min-w-0 flex-col px-4 py-3.5">
       <div className="flex items-center justify-between gap-2">
         <div className="micro-label">{label}</div>
         {hint}
       </div>
       <div
         className={cn(
-          'mt-1.5 font-mono text-[22px] leading-7 font-semibold tracking-tight tabular-nums break-words sm:text-2xl',
+          'mt-1.5 font-mono text-[22px] leading-7 font-light tracking-[-0.03em] tabular-nums break-words sm:text-[26px]',
           valueClass ?? 'text-ink',
         )}
       >
         {value}
       </div>
-      <div className="mt-1.5 text-xs leading-relaxed text-ink-3">{sub}</div>
+      <div className="mt-1.5 text-[11.5px] leading-snug text-ink-3">{sub}</div>
     </div>
   );
 }
@@ -109,8 +111,10 @@ export default function AccountsPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [firmFilter, setFirmFilter] = useState<string>('all');
 
-  // Create / duplicate sheet (both use AccountSheet create flow)
+  // Create / duplicate sheet (both use AccountSheet create flow) + Copytrade batch P&L sheet
   const [accountSheet, setAccountSheet] = useState<AccountSheetState | null>(null);
+  const [pnlSheetOpen, setPnlSheetOpen] = useState(false);
+  const [pnlSheetNonce, setPnlSheetNonce] = useState(0);
   const [seeding, setSeeding] = useState(false);
   const newParam = searchParams.get('new');
 
@@ -130,13 +134,18 @@ export default function AccountsPage() {
     if (!firms.some((f) => f.id === firmFilter)) setFirmFilter('all');
   }, [bootResolved, firmFilter, firms]);
 
-  // ?new=1 -> open 新建账号 sheet once bootstrap has resolved, then clear the param.
+  // ?new=1 -> open 新建账号 sheet; ?new=pnl -> open Copytrade 批量记收益 sheet.
   useEffect(() => {
-    if (newParam !== '1') return;
+    if (newParam !== '1' && newParam !== 'pnl') return;
     if (!bootResolved) return;
-    if (firms.length > 0) setAccountSheet({ mode: 'create' });
+    if (newParam === '1' && firms.length > 0) {
+      setAccountSheet({ mode: 'create' });
+    } else if (newParam === 'pnl' && accounts.length > 0) {
+      setPnlSheetNonce((n) => n + 1);
+      setPnlSheetOpen(true);
+    }
     setSearchParams({}, { replace: true });
-  }, [newParam, bootResolved, firms.length, setSearchParams]);
+  }, [newParam, bootResolved, firms.length, accounts.length, setSearchParams]);
 
   const q = search.trim().toLowerCase();
   const filtersActive = q.length > 0 || statusFilter !== 'all' || firmFilter !== 'all';
@@ -273,12 +282,24 @@ export default function AccountsPage() {
         subtitle="管理 Prop Firm 账号的规模、状态与分成比例，对比每个账号的分成前后表现与真实落袋。"
         actions={
           <>
+            <Button
+              variant="secondary"
+              icon={<TrendingUp className="h-3.5 w-3.5 text-profit" aria-hidden="true" />}
+              onClick={() => {
+                setPnlSheetNonce((n) => n + 1);
+                setPnlSheetOpen(true);
+              }}
+              disabled={!bootResolved || accounts.length === 0}
+              title={accounts.length === 0 ? '请先创建账号' : '支持 Copytrade 多账号批量录入当日盈亏'}
+            >
+              记每日盈亏
+            </Button>
             <Link
               to="/import"
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-line-strong bg-surface-2 px-3.5 text-[13px] font-medium text-ink transition-terminal hover:bg-surface-3 active:bg-surface-4"
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-line bg-transparent px-3 text-[13px] font-medium text-ink-2 transition-terminal hover:border-line-strong hover:bg-surface-2 hover:text-ink"
             >
-              <Upload className="h-3.5 w-3.5 text-ink-2" aria-hidden="true" />
-              <span>导入 Tradovate</span>
+              <Upload className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
+              <span>导入 CSV</span>
             </Link>
             <Button
               variant="primary"
@@ -355,7 +376,10 @@ export default function AccountsPage() {
           )}
 
           {/* Summary strip */}
-          <section aria-label="账号汇总" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <section
+            aria-label="账号汇总"
+            className="grid grid-cols-1 divide-y divide-line overflow-hidden rounded-[6px] border border-line bg-surface-1 shadow-[inset_0_1px_0_rgba(245,243,238,0.03)] sm:grid-cols-2 sm:divide-x xl:grid-cols-4 xl:divide-y-0"
+          >
             <SummaryTile
               label="账号总数"
               value={
@@ -815,6 +839,15 @@ export default function AccountsPage() {
           account={accountSheet.mode === 'duplicate' ? accountSheet.source : null}
           onClose={() => setAccountSheet(null)}
           onSaved={(created) => navigate(`/accounts/${created.id}`)}
+        />
+      )}
+
+      {accounts.length > 0 && (
+        <ManualPnlSheet
+          key={`batch-pnl-${pnlSheetNonce}`}
+          open={pnlSheetOpen}
+          onClose={() => setPnlSheetOpen(false)}
+          accounts={accounts}
         />
       )}
     </div>

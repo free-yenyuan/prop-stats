@@ -67,17 +67,17 @@ function PnlBars({ rows }: { rows: DailyPnlRow[] }) {
 
   return (
     <div className="mt-4">
-      <div className="overflow-x-auto pb-1">
+      <div className="instrument-dots overflow-x-auto rounded-[5px] border border-line-subtle bg-canvas/55 px-3 py-3">
         <div
           role="img"
           aria-label={summary}
-          className="relative h-24"
+          className="relative h-28"
           style={{ minWidth: wide ? rows.length * 9 : undefined }}
         >
           <div className="absolute inset-x-0 top-1/2 h-px bg-line-strong" aria-hidden="true" />
-          <div className="absolute inset-0 flex items-stretch gap-[3px]">
+          <div className="absolute inset-0 flex items-stretch gap-1">
             {rows.map((r) => {
-              const pct = Math.min(46, Math.max(2, (Math.abs(r.afterSplitCents) / maxAbs) * 46));
+              const pct = Math.min(45, Math.max(3, (Math.abs(r.afterSplitCents) / maxAbs) * 45));
               const tone =
                 r.afterSplitCents > 0 ? 'bg-profit' : r.afterSplitCents < 0 ? 'bg-loss' : 'bg-ink-3';
               return (
@@ -88,9 +88,11 @@ function PnlBars({ rows }: { rows: DailyPnlRow[] }) {
                 >
                   <div
                     className={cn(
-                      'absolute left-1/2 w-full max-w-[18px] -translate-x-1/2 rounded-[2px] opacity-80 transition-terminal group-hover:opacity-100',
+                      'absolute left-1/2 w-full max-w-[14px] -translate-x-1/2 opacity-85 transition-terminal group-hover:opacity-100',
                       tone,
-                      r.afterSplitCents >= 0 ? 'bottom-1/2' : 'top-1/2',
+                      r.afterSplitCents >= 0
+                        ? 'bottom-1/2 rounded-t-[3px]'
+                        : 'top-1/2 rounded-b-[3px]',
                     )}
                     style={{ height: `${pct}%` }}
                   />
@@ -100,7 +102,7 @@ function PnlBars({ rows }: { rows: DailyPnlRow[] }) {
           </div>
         </div>
       </div>
-      <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-ink-3 tabular-nums">
+      <div className="mt-2 flex items-center justify-between font-mono text-[11px] text-ink-3 tabular-nums">
         <span>{rows[0]?.date}</span>
         <span className="font-sans">
           {wide ? '← 左右滑动查看全部交易日 →' : `共 ${rows.length} 个交易日`}

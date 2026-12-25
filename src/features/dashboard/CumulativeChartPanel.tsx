@@ -42,20 +42,92 @@ interface SeriesMeta {
 const SERIES_META: Record<CumulativeSeriesKey, SeriesMeta> = {
   cash: {
     label: '现金累计',
-    color: '#E6B45C',
+    color: '#74B88E',
     description: '实际到账出金 − 已支付成本，按发生日期累计',
   },
   pre: {
     label: '交易累计 · 分成前',
-    color: '#7FB4FF',
+    color: '#89A8CC',
     description: '平仓盈亏 + 佣金 + 其他调整 + 手工收益，未按分成缩减',
   },
   post: {
     label: '交易累计 · 分成后',
-    color: '#8FD3D0',
+    color: '#ECE9E2',
     description: '每账户每日按当日分成比例折算后的交易净收益累计',
   },
 };
+
+/**
+ * Fritsch-Carlson monotone cubic Hermite spline.
+ * Stays strictly flat on flat runs (zero overshoot) while gliding smoothly
+ * across value transitions — eliminating jagged 90s polyline corners.
+ */
+function buildMonotoneSplinePath(coords: ReadonlyArray<{ x: number; y: number }>): string {
+  const len = coords.length;
+  if (len === 0) return '';
+  if (len === 1) return `M${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)}`;
+  if (len === 2) {
+    return `M${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)} L${coords[1].x.toFixed(2)} ${coords[1].y.toFixed(2)}`;
+  }
+
+  const dx: number[] = [];
+  const dy: number[] = [];
+  const slopes: number[] = [];
+  for (let i = 0; i < len - 1; i += 1) {
+    const dxi = coords[i + 1].x - coords[i].x;
+    const dyi = coords[i + 1].y - coords[i].y;
+    dx.push(dxi);
+    dy.push(dyi);
+    slopes.push(dxi === 0 ? 0 : dyi / dxi);
+  }
+
+  const tangents: number[] = new Array(len).fill(0);
+  tangents[0] = slopes[0];
+  tangents[len - 1] = slopes[len - 2];
+
+  for (let i = 1; i < len - 1; i += 1) {
+    const m0 = slopes[i - 1];
+    const m1 = slopes[i];
+    if (m0 === 0 || m1 === 0 || m0 * m1 < 0) {
+      tangents[i] = 0;
+    } else {
+      const w0 = dx[i - 1] + 2 * dx[i];
+      const w1 = 2 * dx[i - 1] + dx[i];
+      tangents[i] = (w0 + w1) / (w0 / m0 + w1 / m1);
+    }
+  }
+
+  // Clamp endpoints to prevent overshoot on steep leading/trailing steps
+  for (let i = 0; i < len - 1; i += 1) {
+    const m = slopes[i];
+    if (m === 0) {
+      tangents[i] = 0;
+      tangents[i + 1] = 0;
+    } else {
+      const a = tangents[i] / m;
+      const b = tangents[i + 1] / m;
+      const h = Math.hypot(a, b);
+      if (h > 3) {
+        const t = 3 / h;
+        tangents[i] = t * a * m;
+        tangents[i + 1] = t * b * m;
+      }
+    }
+  }
+
+  let d = `M${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)}`;
+  for (let i = 0; i < len - 1; i += 1) {
+    const p0 = coords[i];
+    const p1 = coords[i + 1];
+    const segDx = dx[i] / 3;
+    const cp1x = p0.x + segDx;
+    const cp1y = p0.y + tangents[i] * segDx;
+    const cp2x = p1.x - segDx;
+    const cp2y = p1.y - tangents[i + 1] * segDx;
+    d += ` C${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`;
+  }
+  return d;
+}
 
 const SERIES_OPTIONS: ReadonlyArray<SegmentedOption<CumulativeSeriesKey>> = [
   {
@@ -146,22 +218,39 @@ const FOLD_LABEL_PILL_W = 16;
 interface CumulativeLineChartProps {
   dates: string[];
   points: CumulativePoint[];
+  comparePoints?: CumulativePoint[] | null;
+  compareLabel?: string;
+  compareColor?: string;
   color: string;
   seriesLabel: string;
   layout: ChartTimeLayout;
+  onActiveChange?: (index: number | null) => void;
 }
 
-const TOOLTIP_WIDTH = 184;
+const TOOLTIP_WIDTH = 204;
 
-function CumulativeLineChart({ dates, points, color, seriesLabel, layout }: CumulativeLineChartProps) {
+function CumulativeLineChart({
+  dates,
+  points,
+  comparePoints,
+  compareLabel,
+  compareColor = '#89A8CC',
+  color,
+  seriesLabel,
+  layout,
+  onActiveChange,
+}: CumulativeLineChartProps) {
   const [setNode, measuredWidth] = useElementWidth();
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const rawId = useId();
-  const gradientId = `cum-gradient-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const gradientId = `cum-gradient-${safeId}`;
+  const glowFilterId = `cum-glow-${safeId}`;
 
   const n = points.length;
+  const hasCompare = Boolean(comparePoints && comparePoints.length === n && n > 1);
   const chartWidth = measuredWidth > 0 ? measuredWidth : 640;
-  const height = chartWidth < 420 ? 240 : 300;
+  const height = chartWidth < 420 ? 220 : 256;
   const isFlat = layout.isFlat;
 
   useEffect(() => {
@@ -171,12 +260,18 @@ function CumulativeLineChart({ dates, points, color, seriesLabel, layout }: Cumu
     });
   }, [n]);
 
-  const values = points.map((p) => p.value);
+  useEffect(() => {
+    onActiveChange?.(hoverIndex);
+  }, [hoverIndex, onActiveChange]);
+
+  const values = hasCompare && comparePoints
+    ? [...points.map((p) => p.value), ...comparePoints.map((p) => p.value)]
+    : points.map((p) => p.value);
   const axis = computeChartYAxis(values);
 
   const left = 56;
-  const right = 14;
-  const top = 16;
+  const right = 18;
+  const top = 18;
   const bottom = 28;
   const plotW = Math.max(20, chartWidth - left - right);
   const plotH = Math.max(20, height - top - bottom);
@@ -192,12 +287,24 @@ function CumulativeLineChart({ dates, points, color, seriesLabel, layout }: Cumu
     top + ((axis.max - value) / (axis.max - axis.min)) * plotH;
 
   const zeroY = yFor(0);
-  const linePath = points
-    .map((point, index) => `${index === 0 ? 'M' : 'L'}${xFor(index).toFixed(2)} ${yFor(point.value).toFixed(2)}`)
-    .join(' ');
+  const coords = points.map((point, index) => ({ x: xFor(index), y: yFor(point.value) }));
+  const linePath = buildMonotoneSplinePath(coords);
   const areaPath =
     n > 1
-      ? `${linePath} L${xFor(n - 1).toFixed(2)} ${zeroY.toFixed(2)} L${xFor(0).toFixed(2)} ${zeroY.toFixed(2)} Z`
+      ? `${linePath} L${coords[n - 1].x.toFixed(2)} ${zeroY.toFixed(2)} L${coords[0].x.toFixed(2)} ${zeroY.toFixed(2)} Z`
+      : '';
+
+  const compareCoords =
+    hasCompare && comparePoints
+      ? comparePoints.map((point, index) => ({ x: xFor(index), y: yFor(point.value) }))
+      : [];
+  const compareLinePath = hasCompare ? buildMonotoneSplinePath(compareCoords) : '';
+  const gapPolygonPoints =
+    hasCompare && compareCoords.length === coords.length
+      ? [
+          ...compareCoords.map((c) => `${c.x.toFixed(2)},${c.y.toFixed(2)}`),
+          ...[...coords].reverse().map((c) => `${c.x.toFixed(2)},${c.y.toFixed(2)}`),
+        ].join(' ')
       : '';
 
   const foldBands: FoldBandRender[] = isFlat
@@ -425,7 +532,7 @@ function CumulativeLineChart({ dates, points, color, seriesLabel, layout }: Cumu
           width={chartWidth}
           height={height}
           viewBox={`0 0 ${chartWidth} ${height}`}
-          className="block max-w-full"
+          className="instrument-dots block max-w-full rounded-[5px]"
           aria-hidden="true"
           focusable="false"
         >
@@ -438,9 +545,13 @@ function CumulativeLineChart({ dates, points, color, seriesLabel, layout }: Cumu
               y2={top + plotH}
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0%" stopColor={color} stopOpacity="0.18" />
+              <stop offset="0%" stopColor={color} stopOpacity="0.22" />
+              <stop offset="58%" stopColor={color} stopOpacity="0.06" />
               <stop offset="100%" stopColor={color} stopOpacity="0" />
             </linearGradient>
+            <filter id={glowFilterId} x="-10%" y="-20%" width="120%" height="140%">
+              <feDropShadow dx="0" dy="0" stdDeviation="2.4" floodColor={color} floodOpacity="0.32" />
+            </filter>
           </defs>
 
           {/* Folded idle-run bands (behind grid / curve) */}
@@ -557,6 +668,25 @@ function CumulativeLineChart({ dates, points, color, seriesLabel, layout }: Cumu
           })}
 
           {areaPath && <path d={areaPath} fill={`url(#${gradientId})`} />}
+          {gapPolygonPoints && (
+            <polygon
+              data-testid="chart-split-gap"
+              points={gapPolygonPoints}
+              fill="rgba(245, 243, 238, 0.045)"
+            />
+          )}
+          {compareLinePath && (
+            <path
+              data-testid="chart-compare-line"
+              d={compareLinePath}
+              fill="none"
+              stroke={compareColor}
+              strokeOpacity={0.58}
+              strokeWidth={1.4}
+              strokeDasharray="3 3"
+              strokeLinecap="round"
+            />
+          )}
           {n > 1 && (
             <path
               d={linePath}
@@ -565,18 +695,28 @@ function CumulativeLineChart({ dates, points, color, seriesLabel, layout }: Cumu
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"
+              filter={`url(#${glowFilterId})`}
             />
           )}
 
           {n > 0 && (
-            <circle
-              cx={xFor(n - 1)}
-              cy={yFor(points[n - 1].value)}
-              r={n === 1 ? 4.5 : 3.2}
-              fill="var(--surface-1)"
-              stroke={color}
-              strokeWidth={2}
-            />
+            <g>
+              <circle
+                cx={xFor(n - 1)}
+                cy={yFor(points[n - 1].value)}
+                r={8.5}
+                fill={color}
+                fillOpacity={0.14}
+              />
+              <circle
+                cx={xFor(n - 1)}
+                cy={yFor(points[n - 1].value)}
+                r={n === 1 ? 4.5 : 3.4}
+                fill="var(--surface-1)"
+                stroke={color}
+                strokeWidth={2}
+              />
+            </g>
           )}
 
           {/* Folded band labels */}
@@ -683,11 +823,22 @@ function CumulativeLineChart({ dates, points, color, seriesLabel, layout }: Cumu
                 x2={activeX}
                 y1={top}
                 y2={top + plotH}
-                stroke="rgba(255,255,255,0.26)"
-                strokeDasharray="3 3"
+                stroke="rgba(245,243,238,0.28)"
+                strokeWidth={1}
               />
-              <circle cx={activeX} cy={activeY} r={5.5} fill="var(--surface-1)" stroke={color} strokeWidth={2} />
-              <circle cx={activeX} cy={activeY} r={2} fill={color} />
+              {hasCompare && comparePoints && comparePoints[activeIndex] && (
+                <circle
+                  cx={activeX}
+                  cy={yFor(comparePoints[activeIndex].value)}
+                  r={3.2}
+                  fill="var(--surface-1)"
+                  stroke={compareColor}
+                  strokeWidth={1.6}
+                />
+              )}
+              <circle cx={activeX} cy={activeY} r={10} fill={color} fillOpacity={0.16} />
+              <circle cx={activeX} cy={activeY} r={4.5} fill="var(--surface-1)" stroke={color} strokeWidth={2} />
+              <circle cx={activeX} cy={activeY} r={1.8} fill={color} />
             </g>
           )}
         </svg>
@@ -696,7 +847,7 @@ function CumulativeLineChart({ dates, points, color, seriesLabel, layout }: Cumu
       {activePoint && activeIndex != null && (
         <div
           role="tooltip"
-          className="pointer-events-none absolute z-10 w-[184px] rounded-md border border-line-strong bg-surface-3 px-3 py-2 shadow-lg"
+          className="pointer-events-none absolute z-10 w-[204px] rounded-[6px] border border-line-strong bg-surface-2/95 px-3 py-2.5 shadow-2xl backdrop-blur-md"
           style={{ left: tooltipLeft, top: tooltipTop }}
         >
           <div className="text-[11px] leading-none text-ink-3">{formatDateCN(activePoint.date)}</div>
@@ -728,6 +879,22 @@ function CumulativeLineChart({ dates, points, color, seriesLabel, layout }: Cumu
               {activePoint.delta === 0 ? '无变动' : signedMoney(activePoint.delta)}
             </span>
           </div>
+          {hasCompare && comparePoints && comparePoints[activeIndex] && (
+            <div className="mt-1.5 border-t border-line pt-1.5 text-[11px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-3">{compareLabel ?? '分成前'}</span>
+                <span className="font-mono text-ink-2 tabular-nums">
+                  {signedMoney(comparePoints[activeIndex].value)}
+                </span>
+              </div>
+              <div className="mt-0.5 flex items-center justify-between gap-2">
+                <span className="text-ink-3">累计分成差</span>
+                <span className="font-mono text-ink-3 tabular-nums">
+                  {signedMoney(activePoint.value - comparePoints[activeIndex].value)}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -748,6 +915,8 @@ export interface CumulativeChartPanelProps {
 export function CumulativeChartPanel({ data, from, to, className }: CumulativeChartPanelProps) {
   useDisplayCurrency();
   const [selectedSeries, setSelectedSeries] = useState<CumulativeSeriesKey | null>(null);
+  const [showComparePre, setShowComparePre] = useState(true);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const chart = useMemo(() => buildDashboardChartData(data, from, to), [data, from, to]);
 
   // Until cash flows exist, a flat zero cash line hides the trading result;
@@ -764,7 +933,21 @@ export function CumulativeChartPanel({ data, from, to, className }: CumulativeCh
   const seriesKey = selectedSeries ?? defaultSeries;
   const meta = SERIES_META[seriesKey];
   const series = chart.series[seriesKey];
-  const tone = moneyTone(series.finalValue);
+  const preSeries = chart.series.pre;
+  const canComparePre =
+    seriesKey === 'post' &&
+    preSeries.points.length === series.points.length &&
+    series.points.length > 1;
+  const activePoint =
+    activeIndex != null && activeIndex >= 0 && activeIndex < series.points.length
+      ? series.points[activeIndex]
+      : null;
+  const activeComparePoint =
+    canComparePre && showComparePre && activeIndex != null
+      ? preSeries.points[activeIndex] ?? null
+      : null;
+  const displayValue = activePoint ? activePoint.value : series.finalValue;
+  const tone = moneyTone(displayValue);
   const hasChart = chart.hasData && series.points.length > 0;
   const firstDate = chart.dates[0] ?? '';
   const lastDate = chart.dates[chart.dates.length - 1] ?? '';
@@ -841,16 +1024,56 @@ export function CumulativeChartPanel({ data, from, to, className }: CumulativeCh
                   style={{ backgroundColor: meta.color }}
                   aria-hidden="true"
                 />
-                期末累计 · {meta.label}
+                {activePoint
+                  ? `${formatDateDot(activePoint.date)} · ${meta.label}`
+                  : `期末累计 · ${meta.label}`}
               </div>
-              <div
-                data-testid="chart-final-value"
-                className="mt-1.5 font-mono text-[28px] leading-none tracking-tight text-ink tabular-nums sm:text-[34px]"
-              >
-                {signedMoney(series.finalValue)}
+              <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <div
+                  data-testid="chart-final-value"
+                  className="font-mono text-[28px] leading-none font-light tracking-[-0.03em] text-ink tabular-nums sm:text-[34px]"
+                >
+                  {signedMoney(displayValue)}
+                </div>
+                {activePoint && (
+                  <span
+                    data-testid="chart-live-delta"
+                    className={cn(
+                      'font-mono text-xs tabular-nums',
+                      toneTextClass(activePoint.delta, 'text-ink-3'),
+                    )}
+                  >
+                    当日 {activePoint.delta === 0 ? '无变动' : signedMoney(activePoint.delta)}
+                  </span>
+                )}
+                {activeComparePoint && (
+                  <span className="font-mono text-xs text-ink-3 tabular-nums">
+                    分成前 {signedMoney(activeComparePoint.value)}
+                  </span>
+                )}
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {canComparePre && (
+                <button
+                  type="button"
+                  data-testid="chart-compare-pre-toggle"
+                  aria-pressed={showComparePre}
+                  onClick={() => setShowComparePre((prev) => !prev)}
+                  className={cn(
+                    'inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[5px] border px-2 text-[11px] font-medium transition-terminal',
+                    showComparePre
+                      ? 'border-info-line bg-info-soft text-info'
+                      : 'border-line bg-surface-2/60 text-ink-3 hover:text-ink-2',
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-block w-3 border-t border-dashed border-current"
+                  />
+                  叠加分成前
+                </button>
+              )}
               <Badge tone={tone} dot size="sm">
                 {tone === 'profit' ? '累计为正' : tone === 'loss' ? '累计为负' : '累计持平'}
               </Badge>
@@ -874,9 +1097,13 @@ export function CumulativeChartPanel({ data, from, to, className }: CumulativeCh
             key={seriesKey}
             dates={chart.dates}
             points={series.points}
+            comparePoints={canComparePre && showComparePre ? preSeries.points : null}
+            compareLabel="分成前累计"
+            compareColor={SERIES_META.pre.color}
             color={meta.color}
             seriesLabel={meta.label}
             layout={layout}
+            onActiveChange={setActiveIndex}
           />
 
           <div className="mt-2.5 border-t border-line pt-2.5 text-[11px] text-ink-3">

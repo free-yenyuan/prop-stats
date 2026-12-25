@@ -591,6 +591,7 @@ export default function AccountDetailPage() {
         open={sheet === 'pnl'}
         onClose={closeSheet}
         detail={detail}
+        accounts={bootstrapQuery.data?.accounts}
         entry={editingManual}
       />
       <SplitSheet

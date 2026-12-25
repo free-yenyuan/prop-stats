@@ -173,7 +173,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
     );
 
     // Dashboard: meta note + expected CNY numbers.
-    await expect(main.locator('header').first()).toContainText(
+    await expect(main).toContainText(
       '显示 CNY · 1 USD = 7.2 CNY · 默认备用汇率 · 账本以 USD 记账',
     );
     await expect(hero).toContainText('+¥13,429.80');
@@ -345,6 +345,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await topbarGroup(page).getByRole('button', { name: 'CNY' }).click();
     await navigateHash(page, '#/settings');
     await waitForSettled(page);
+    await page.getByRole('tab', { name: /显示货币与汇率/ }).click();
     const panelEl = page.getByTestId('currency-panel');
     await expect(panelEl).toBeVisible();
     await expect(panelEl).toContainText('显示货币');
@@ -459,7 +460,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await navigateHash(page, '#/');
     await waitForSettled(page);
     const main = page.locator('main');
-    await expect(main.locator('header').first()).toContainText(
+    await expect(main).toContainText(
       '显示 CNY · 1 USD = 7.25 CNY · 手动设置 · 账本以 USD 记账',
     );
     const hero = heroOf(page);
@@ -496,6 +497,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
     /* ---------- Validation: invalid inputs never change the applied manual rate ---------- */
     await navigateHash(page, '#/settings');
     await waitForSettled(page);
+    await page.getByRole('tab', { name: /显示货币与汇率/ }).click();
     const panelAgain = page.getByTestId('currency-panel');
     const rateInput2 = panelAgain.getByLabel('参考汇率');
     const tryApply = async (value: string, expectedError: string) => {
@@ -528,6 +530,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForApp(page);
     await waitForSettled(page);
+    await page.getByRole('tab', { name: /显示货币与汇率/ }).click();
     expect(await currencyState(page)).toMatchObject({
       code: 'CNY',
       cnyRateX10000: 72500,
@@ -627,6 +630,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
 
     await navigateHash(page, '#/settings');
     await waitForSettled(page);
+    await page.getByRole('tab', { name: /显示货币与汇率/ }).click();
     const panelEl = page.getByTestId('currency-panel');
     await expect(page.getByTestId('fx-default-hint')).toBeVisible();
     // VITE_FX_AUTO=0: no background fetch on mount/focus, calls stay empty until 立即更新.
@@ -691,6 +695,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForApp(page);
     await waitForSettled(page);
+    await page.getByRole('tab', { name: /显示货币与汇率/ }).click();
     await expect(page.getByTestId('fx-current-rate')).toHaveText('1 USD = 6.7084 CNY');
     await expect(page.getByTestId('fx-source-label')).toContainText('来源：ExchangeRate-API · 2026-12-21');
     await expect(panelEl.getByLabel('参考汇率')).toHaveValue('6.7084');
@@ -712,7 +717,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await navigateHash(page, '#/');
     await waitForSettled(page);
     const main = page.locator('main');
-    await expect(main.locator('header').first()).toContainText(
+    await expect(main).toContainText(
       '显示 CNY · 1 USD = 6.7084 CNY · ExchangeRate-API · 2026-12-21 · 账本以 USD 记账',
     );
     const hero = heroOf(page);
@@ -779,6 +784,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
 
     await navigateHash(page, '#/settings');
     await waitForSettled(page);
+    await page.getByRole('tab', { name: /显示货币与汇率/ }).click();
     const panelEl = page.getByTestId('currency-panel');
     await expect(page.getByTestId('fx-default-hint')).toBeVisible();
 
@@ -839,7 +845,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
 
     await navigateHash(page, '#/');
     await waitForSettled(page);
-    await expect(page.locator('main').locator('header').first()).toContainText(
+    await expect(page.locator('main')).toContainText(
       '显示 CNY · 1 USD = 6.7 CNY · ECB · Frankfurter · 2026-12-19 · 账本以 USD 记账',
     );
     const hero = heroOf(page);
@@ -866,6 +872,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
 
     await navigateHash(page, '#/settings');
     await waitForSettled(page);
+    await page.getByRole('tab', { name: /显示货币与汇率/ }).click();
     const panelEl = page.getByTestId('currency-panel');
     await expect(page.getByTestId('fx-default-hint')).toBeVisible();
 
@@ -921,6 +928,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForApp(page);
     await waitForSettled(page);
+    await page.getByRole('tab', { name: /显示货币与汇率/ }).click();
     expect(calls).toEqual(['primary', 'jsdelivr', 'frankfurter']);
     await expect(page.getByTestId('fx-rate-error')).toContainText('自动汇率更新失败：返回数据缺少 USD/CNY 汇率');
     await expect(page.getByTestId('fx-rate-error')).toContainText(
@@ -962,6 +970,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
 
     await navigateHash(page, '#/settings');
     await waitForSettled(page);
+    await page.getByRole('tab', { name: /显示货币与汇率/ }).click();
     const panelEl = page.getByTestId('currency-panel');
     // No auto fetch on mount/focus with VITE_FX_AUTO=0.
     await page.waitForTimeout(300);
@@ -1009,6 +1018,7 @@ test.describe('Display currency USD/CNY (mock)', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForApp(page);
     await waitForSettled(page);
+    await page.getByRole('tab', { name: /显示货币与汇率/ }).click();
     await expect(page.getByTestId('fx-mode-badge')).toHaveText('手动汇率 · 已暂停自动更新');
     await expect(page.getByTestId('fx-current-rate')).toHaveText('1 USD = 7.25 CNY');
     await expect(panelEl.getByLabel('参考汇率')).toHaveValue('7.25');

@@ -84,10 +84,10 @@ export function CurrencySwitch({ touch = false }: CurrencySwitchProps) {
               }
               onClick={() => setDisplayCurrency({ code })}
               className={cn(
-                'inline-flex h-8 min-w-[46px] cursor-pointer items-center justify-center gap-1 rounded-[5px] px-2 font-mono text-[11px] font-medium tabular-nums transition-terminal select-none',
+                'inline-flex h-7 min-w-[44px] cursor-pointer items-center justify-center gap-1 rounded-[4px] px-2 font-mono text-[11px] font-medium tabular-nums transition-terminal select-none',
                 active
-                  ? 'border border-accent-line bg-accent-soft text-accent hover:bg-accent/18 active:bg-accent/25'
-                  : 'border border-transparent text-ink-3 hover:bg-white/[0.045] hover:text-ink active:bg-white/[0.08]',
+                  ? 'border border-line-strong bg-surface-3 text-ink'
+                  : 'border border-transparent text-ink-3 hover:bg-white/[0.04] hover:text-ink-2 active:bg-white/[0.07]',
               )}
             >
               <span aria-hidden="true" className="text-[12px] leading-none">

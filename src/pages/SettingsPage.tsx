@@ -25,6 +25,7 @@ import {
   PageHeader,
   Panel,
   Skeleton,
+  Tabs,
   useToast,
 } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -93,6 +94,7 @@ export default function SettingsPage() {
   const [seeding, setSeeding] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [activeTab, setActiveTab] = useState<'firms' | 'currency' | 'ledger'>('firms');
 
   const isEmpty = Boolean(data) && firms.length === 0 && (counts?.costs ?? 0) === 0 && (counts?.payouts ?? 0) === 0 && (counts?.importGroups ?? 0) === 0;
   const bootstrapLoading = bootstrapQuery.loading && !data;
@@ -304,7 +306,7 @@ export default function SettingsPage() {
       : '仍有账号使用该类型时无法删除；已有账号的分成历史不受影响。';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {header}
 
       {isEmpty && (
@@ -353,392 +355,411 @@ export default function SettingsPage() {
         </Panel>
       )}
 
-      {/* ------------------------------- 机构 ------------------------------ */}
-      <Panel
-        noPadding
-        title={
-          <span className="inline-flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-accent" aria-hidden="true" />
-            机构
-            <Badge tone="neutral" size="sm" mono>
-              {firms.length}
-            </Badge>
-          </span>
-        }
-        subtitle="管理机构名称、默认分成比例与备注；默认分成用于之后新建的账号与账号类型。"
-        actions={
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-ink-3 hover:text-ink"
-            icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
-            onClick={openFirmCreate}
-          >
-            新建机构
-          </Button>
-        }
-      >
-        {firms.length === 0 ? (
-          <div className="p-5">
-            <EmptyState
-              compact
-              icon={<Building2 className="h-4 w-4" aria-hidden="true" />}
-              title="还没有机构"
-              description="创建第一个 Prop Firm 机构，并设置它的默认分成比例（例如 90%）。"
-              action={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
-                  onClick={openFirmCreate}
-                >
-                  新建机构
-                </Button>
-              }
-            />
-          </div>
-        ) : (
-          <ul className="divide-y divide-line-subtle">
-            {firms.map((firm) => {
-              const firmAccountCount = accounts.filter((account) => account.firmId === firm.id).length;
-              const firmPlanCount = accountTypes.filter((type) => type.firmId === firm.id).length;
-              return (
-                <li
-                  key={firm.id}
-                  data-firm-row={firm.id}
-                  className="relative flex flex-col gap-3 px-5 py-4 transition-terminal hover:bg-white/[0.018] sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-4 bottom-4 left-0 w-[2px] rounded-r"
-                    style={{ background: firmAccent(firm.id), opacity: 0.8 }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[14px] font-medium text-ink">{firm.name}</span>
-                      <Badge tone="accent" size="sm" mono>
-                        默认分成 {formatSplitRate(firm.defaultSplitBps)}
-                      </Badge>
-                    </div>
-                    {firm.notes ? (
-                      <p className="mt-1 text-xs leading-relaxed break-words text-ink-3">{firm.notes}</p>
-                    ) : (
-                      <p className="mt-1 text-xs text-ink-3">暂无备注</p>
-                    )}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-ink-3">
-                      <span className="inline-flex items-center gap-1">
-                        <Wallet className="h-3 w-3" aria-hidden="true" />
-                        {firmAccountCount} 个账号
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Layers className="h-3 w-3" aria-hidden="true" />
-                        {firmPlanCount} 个账号类型
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
-                      onClick={() => openFirmEdit(firm)}
-                      aria-label={`编辑机构 ${firm.name}`}
-                    >
-                      编辑
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                      className="hover:bg-loss-soft hover:text-loss"
-                      onClick={() => setDeleteTarget({ kind: 'firm', firm })}
-                      aria-label={`删除机构 ${firm.name}`}
-                    >
-                      删除
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Panel>
+      <Tabs
+        ariaLabel="设置分组"
+        value={activeTab}
+        onChange={setActiveTab}
+        items={[
+          {
+            value: 'firms',
+            label: '机构与计划',
+            count: firms.length,
+            icon: <Building2 className="h-3.5 w-3.5" aria-hidden="true" />,
+          },
+          {
+            value: 'currency',
+            label: '显示货币与汇率',
+            icon: <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />,
+          },
+          {
+            value: 'ledger',
+            label: '账本与口径',
+            icon: <Scale className="h-3.5 w-3.5" aria-hidden="true" />,
+          },
+        ]}
+      />
 
-      {/* --------------------------- 账号类型 / 计划 ------------------------- */}
-      <Panel
-        noPadding
-        title={
-          <span className="inline-flex items-center gap-2">
-            <Layers className="h-4 w-4 text-accent" aria-hidden="true" />
-            账号类型 / 计划
-            <Badge tone="neutral" size="sm" mono>
-              {accountTypes.length}
-            </Badge>
-          </span>
-        }
-        subtitle="按机构分组；未单独设置分成的账号类型跟随公司默认，并随公司默认变化。"
-      >
-        {firms.length === 0 ? (
-          <div className="p-5">
-            <EmptyState
-              compact
-              icon={<Layers className="h-4 w-4" aria-hidden="true" />}
-              title="先创建机构"
-              description="账号类型需要归属于某个机构，创建机构后即可按机构添加账号类型。"
-              action={
+      {activeTab === 'firms' && (
+        <div className="space-y-4">
+          {/* ------------------------------- 机构 ------------------------------ */}
+          <Panel
+            noPadding
+            title={
+              <span className="inline-flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-ink-2" aria-hidden="true" />
+                机构
+                <Badge tone="neutral" size="sm" mono>
+                  {firms.length}
+                </Badge>
+              </span>
+            }
+            subtitle="管理机构名称、默认分成比例与备注；默认分成用于之后新建的账号与账号类型。"
+            actions={
+              <div className="flex items-center gap-1.5">
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
+                  icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+                  disabled={firms.length === 0}
+                  onClick={() => setSyncOpen(true)}
+                >
+                  同步默认分成
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-ink-2 hover:text-ink"
                   icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
                   onClick={openFirmCreate}
                 >
                   新建机构
                 </Button>
-              }
-            />
-          </div>
-        ) : (
-          <div className="divide-y divide-line">
-            {firms.map((firm) => {
-              const plans = accountTypes
-                .filter((type) => type.firmId === firm.id)
-                .slice()
-                .sort(
-                  (a, b) =>
-                    a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt),
-                );
-              const firmAccountCount = accounts.filter((account) => account.firmId === firm.id).length;
-              return (
-                <div key={firm.id} className="px-5 py-4" data-firm-plans={firm.id}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      <span
-                        aria-hidden="true"
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ background: firmAccent(firm.id) }}
-                      />
-                      <span className="truncate text-[13.5px] font-medium text-ink">{firm.name}</span>
-                      <span className="text-[11.5px] text-ink-3">
-                        公司默认{' '}
-                        <span className="font-mono tabular-nums text-ink-2">
-                          {formatSplitRate(firm.defaultSplitBps)}
-                        </span>
-                      </span>
-                      {firmAccountCount > 0 && (
-                        <span className="text-[11.5px] text-ink-3">· {firmAccountCount} 个账号</span>
-                      )}
-                    </div>
+              </div>
+            }
+          >
+            {firms.length === 0 ? (
+              <div className="p-5">
+                <EmptyState
+                  compact
+                  icon={<Building2 className="h-4 w-4" aria-hidden="true" />}
+                  title="还没有机构"
+                  description="创建第一个 Prop Firm 机构，并设置它的默认分成比例（例如 90%）。"
+                  action={
                     <Button
                       variant="secondary"
-                      size="xs"
-                      icon={<Plus className="h-3 w-3" aria-hidden="true" />}
-                      onClick={() => openPlanCreate(firm.id)}
+                      size="sm"
+                      icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                      onClick={openFirmCreate}
                     >
-                      新建类型
+                      新建机构
                     </Button>
-                  </div>
-
-                  {plans.length === 0 ? (
-                    <p className="mt-2.5 rounded-md border border-dashed border-line px-3 py-2.5 text-xs leading-relaxed text-ink-3">
-                      暂无账号类型。新建账号时可直接跟随公司默认{' '}
-                      <span className="font-mono tabular-nums text-ink-2">
-                        {formatSplitRate(firm.defaultSplitBps)}
-                      </span>
-                      ，也可以新建类型单独覆盖分成。
-                    </p>
-                  ) : (
-                    <ul className="mt-2.5 overflow-hidden rounded-md border border-line-subtle bg-surface-2/30">
-                      {plans.map((plan) => (
-                        <li
-                          key={plan.id}
-                          data-plan-row={plan.id}
-                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 transition-terminal hover:bg-white/[0.02] [&+&]:border-t [&+&]:border-line-subtle"
+                  }
+                />
+              </div>
+            ) : (
+              <ul className="divide-y divide-line-subtle">
+                {firms.map((firm) => {
+                  const firmAccountCount = accounts.filter((account) => account.firmId === firm.id).length;
+                  const firmPlanCount = accountTypes.filter((type) => type.firmId === firm.id).length;
+                  return (
+                    <li
+                      key={firm.id}
+                      data-firm-row={firm.id}
+                      className="relative flex flex-col gap-3 px-5 py-3.5 transition-terminal hover:bg-white/[0.018] sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-3.5 bottom-3.5 left-0 w-[2px] rounded-r"
+                        style={{ background: firmAccent(firm.id), opacity: 0.8 }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[14px] font-medium text-ink">{firm.name}</span>
+                          <Badge tone="accent" size="sm" mono>
+                            默认分成 {formatSplitRate(firm.defaultSplitBps)}
+                          </Badge>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-ink-3">
+                          <span className="truncate">{firm.notes || '暂无备注'}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Wallet className="h-3 w-3" aria-hidden="true" />
+                            {firmAccountCount} 个账号
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Layers className="h-3 w-3" aria-hidden="true" />
+                            {firmPlanCount} 个账号类型
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => openFirmEdit(firm)}
+                          aria-label={`编辑机构 ${firm.name}`}
                         >
-                          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                            <span className="truncate text-[13px] text-ink">{plan.name}</span>
-                            {plan.splitBps === null ? (
-                              <Badge tone="neutral" size="sm">
-                                跟随公司默认 {formatSplitRate(firm.defaultSplitBps)}
-                              </Badge>
-                            ) : (
-                              <Badge tone="accent" size="sm" mono>
-                                自定义 {formatSplitRate(plan.splitBps)}
-                              </Badge>
-                            )}
-                            <span className="text-[11px] text-ink-3">排序 {plan.sortOrder}</span>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-0.5">
-                            <IconButton
-                              size="xs"
-                              variant="ghost"
-                              label={`编辑账号类型 ${plan.name}`}
-                              title="编辑"
-                              icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
-                              onClick={() => openPlanEdit(plan)}
-                            />
-                            <IconButton
-                              size="xs"
-                              variant="ghost"
-                              label={`删除账号类型 ${plan.name}`}
-                              title="删除"
-                              className="hover:bg-loss-soft hover:text-loss"
-                              icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                              onClick={() =>
-                                setDeleteTarget({ kind: 'plan', plan, firmName: firm.name })
-                              }
-                            />
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Panel>
+                          编辑
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                          className="hover:bg-loss-soft hover:text-loss"
+                          onClick={() => setDeleteTarget({ kind: 'firm', firm })}
+                          aria-label={`删除机构 ${firm.name}`}
+                        >
+                          删除
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
 
-      {/* --------------------- 同步默认分成 + 计算口径 ---------------------- */}
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <Panel
-          title={
-            <span className="inline-flex items-center gap-2">
-              <RefreshCw className="h-4 w-4 text-accent" aria-hidden="true" />
-              同步默认分成到现有账号
-            </span>
-          }
-          subtitle="修改默认分成只影响之后新建的账号；现有账号需要显式同步。"
-        >
-          <div className="space-y-3.5 text-[13px] leading-relaxed text-ink-2">
-            <p>
-              机构或账号类型的默认分成修改后，<span className="text-ink">已有账号不会自动改变</span>
-              ，历史日期的分成也保持不变。
-            </p>
-            <p>
-              需要让现有账号从某天起采用新比例时，选择机构与生效日期执行同步：系统会为未使用「单账号自定义」的账号按生效日期追加一条新分成记录。
-            </p>
-            <ul className="space-y-1.5 rounded-md border border-line-subtle bg-surface-2/35 px-3.5 py-3 text-xs text-ink-3">
-              <li className="flex gap-2">
-                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-profit" aria-hidden="true" />
-                <span>按机构同步：账号类型有单独覆盖时采用类型比例，否则采用公司默认。</span>
-              </li>
-              <li className="flex gap-2">
-                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-profit" aria-hidden="true" />
-                <span>生效日期之前的流水仍按旧比例计算，不追溯改写历史。</span>
-              </li>
-              <li className="flex gap-2">
-                <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
-                <span>使用「单账号自定义」的账号会被跳过，保持各自的独立设置。</span>
-              </li>
-            </ul>
-            <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
-              <Button
-                variant="secondary"
-                icon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
-                disabled={firms.length === 0}
-                onClick={() => setSyncOpen(true)}
-              >
-                选择机构与生效日期
-              </Button>
-              {firms.length === 0 && (
-                <span className="text-xs text-ink-3">先创建机构后可用</span>
-              )}
+          {/* --------------------------- 账号类型 / 计划 ------------------------- */}
+          <Panel
+            noPadding
+            title={
+              <span className="inline-flex items-center gap-2">
+                <Layers className="h-4 w-4 text-ink-2" aria-hidden="true" />
+                账号类型 / 计划
+                <Badge tone="neutral" size="sm" mono>
+                  {accountTypes.length}
+                </Badge>
+              </span>
+            }
+            subtitle="按机构分组；未单独设置分成的账号类型跟随公司默认，并随公司默认变化。"
+          >
+            {firms.length === 0 ? (
+              <div className="p-5">
+                <EmptyState
+                  compact
+                  icon={<Layers className="h-4 w-4" aria-hidden="true" />}
+                  title="先创建机构"
+                  description="账号类型需要归属于某个机构，创建机构后即可按机构添加账号类型。"
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                      onClick={openFirmCreate}
+                    >
+                      新建机构
+                    </Button>
+                  }
+                />
+              </div>
+            ) : (
+              <div className="divide-y divide-line">
+                {firms.map((firm) => {
+                  const plans = accountTypes
+                    .filter((type) => type.firmId === firm.id)
+                    .slice()
+                    .sort(
+                      (a, b) =>
+                        a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt),
+                    );
+                  const firmAccountCount = accounts.filter((account) => account.firmId === firm.id).length;
+                  return (
+                    <div key={firm.id} className="px-5 py-4" data-firm-plans={firm.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                          <span
+                            aria-hidden="true"
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ background: firmAccent(firm.id) }}
+                          />
+                          <span className="truncate text-[13.5px] font-medium text-ink">{firm.name}</span>
+                          <span className="text-[11.5px] text-ink-3">
+                            公司默认{' '}
+                            <span className="font-mono tabular-nums text-ink-2">
+                              {formatSplitRate(firm.defaultSplitBps)}
+                            </span>
+                          </span>
+                          {firmAccountCount > 0 && (
+                            <span className="text-[11.5px] text-ink-3">· {firmAccountCount} 个账号</span>
+                          )}
+                        </div>
+                        <Button
+                          variant="secondary"
+                          size="xs"
+                          icon={<Plus className="h-3 w-3" aria-hidden="true" />}
+                          onClick={() => openPlanCreate(firm.id)}
+                        >
+                          新建类型
+                        </Button>
+                      </div>
+
+                      {plans.length === 0 ? (
+                        <p className="mt-2.5 text-xs leading-relaxed text-ink-3">
+                          暂无账号类型。新建账号时可直接跟随公司默认{' '}
+                          <span className="font-mono tabular-nums text-ink-2">
+                            {formatSplitRate(firm.defaultSplitBps)}
+                          </span>
+                          ，也可以新建类型单独覆盖分成。
+                        </p>
+                      ) : (
+                        <ul className="mt-2.5 divide-y divide-line-subtle border-t border-line-subtle">
+                          {plans.map((plan) => (
+                            <li
+                              key={plan.id}
+                              data-plan-row={plan.id}
+                              className="flex flex-wrap items-center justify-between gap-2 py-2.5 transition-terminal hover:bg-white/[0.015]"
+                            >
+                              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                                <span className="truncate text-[13px] text-ink">{plan.name}</span>
+                                {plan.splitBps === null ? (
+                                  <Badge tone="neutral" size="sm">
+                                    跟随公司默认 {formatSplitRate(firm.defaultSplitBps)}
+                                  </Badge>
+                                ) : (
+                                  <Badge tone="accent" size="sm" mono>
+                                    自定义 {formatSplitRate(plan.splitBps)}
+                                  </Badge>
+                                )}
+                                <span className="text-[11px] text-ink-3">排序 {plan.sortOrder}</span>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-0.5">
+                                <IconButton
+                                  size="xs"
+                                  variant="ghost"
+                                  label={`编辑账号类型 ${plan.name}`}
+                                  title="编辑"
+                                  icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                                  onClick={() => openPlanEdit(plan)}
+                                />
+                                <IconButton
+                                  size="xs"
+                                  variant="ghost"
+                                  label={`删除账号类型 ${plan.name}`}
+                                  title="删除"
+                                  className="hover:bg-loss-soft hover:text-loss"
+                                  icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                                  onClick={() =>
+                                    setDeleteTarget({ kind: 'plan', plan, firmName: firm.name })
+                                  }
+                                />
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Panel>
+
+          {/* 同步默认分成规则提示条（平铺无嵌套框） */}
+          <div className="flex flex-col gap-3 rounded-[6px] border border-line bg-surface-1/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2 text-[13px] font-medium text-ink">
+                <RefreshCw className="h-3.5 w-3.5 text-ink-2" aria-hidden="true" />
+                同步默认分成到现有账号
+              </div>
+              <p className="text-xs leading-relaxed text-ink-3">
+                修改默认分成不会自动改写已有账号或历史日期；如需从某天起统一生效，点击右侧选择机构与生效日期（单账号自定义会被跳过）。
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[11px] text-ink-3">
+                <span className="inline-flex items-center gap-1">
+                  <Check className="h-3 w-3 text-profit" aria-hidden="true" />
+                  不追溯历史流水
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <X className="h-3 w-3 text-ink-3" aria-hidden="true" />
+                  跳过单账号自定义
+                </span>
+              </div>
             </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="shrink-0 self-start sm:self-center"
+              icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+              disabled={firms.length === 0}
+              onClick={() => setSyncOpen(true)}
+            >
+              选择机构与生效日期
+            </Button>
           </div>
-        </Panel>
+        </div>
+      )}
 
-        <Panel
-          title={
-            <span className="inline-flex items-center gap-2">
-              <Scale className="h-4 w-4 text-accent" aria-hidden="true" />
-              计算口径
-            </span>
-          }
-          subtitle="账本使用的固定公式；所有金额以整数分计算，逐日四舍五入到分。"
-        >
-          <dl className="space-y-2.5">
-            {ACCOUNTING_RULES.map((rule) => (
-              <div
-                key={rule.term}
-                className="rounded-md border border-line-subtle bg-surface-2/35 px-3.5 py-3"
-              >
-                <dt className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                  <span className="text-[12.5px] font-medium text-ink">{rule.term}</span>
-                  <span className="ml-auto rounded border border-line bg-surface-1 px-2 py-0.5 font-mono text-[12px] tabular-nums text-accent">
+      {activeTab === 'currency' && <CurrencyPanel />}
+
+      {activeTab === 'ledger' && (
+        <div className="space-y-4">
+          <Panel
+            title={
+              <span className="inline-flex items-center gap-2">
+                <HardDrive className="h-4 w-4 text-ink-2" aria-hidden="true" />
+                本地账本
+              </span>
+            }
+            subtitle="数据存储在本机 SQLite / 本地账本，自动保存，不会上传云端。"
+            actions={
+              !isEmpty ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() => navigate('/')}
+                >
+                  打开总览
+                </Button>
+              ) : undefined
+            }
+          >
+            <p
+              className="font-mono text-[12.5px] leading-relaxed tabular-nums text-ink-2"
+              data-testid="local-ledger-summary"
+            >
+              {ledgerSummary}
+            </p>
+            {isEmpty ? (
+              <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="text-[13px] font-medium text-ink">还没有数据？载入示例数据快速开始</div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
+                    将创建示例机构 Apex Trader Funding、Funded 50K 账号类型与 Apex 50K 账号，并导入内置样例流水，随后打开总览。
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+                  loading={seeding}
+                  onClick={() => {
+                    void handleSeed();
+                  }}
+                >
+                  载入示例数据
+                </Button>
+              </div>
+            ) : (
+              <p className="mt-2.5 text-[11.5px] leading-relaxed text-ink-3">
+                所有修改自动保存到本机账本，不依赖网络。迁移或备份设备时，请一并保留本机数据库文件。
+              </p>
+            )}
+          </Panel>
+
+          <Panel
+            noPadding
+            title={
+              <span className="inline-flex items-center gap-2">
+                <Scale className="h-4 w-4 text-ink-2" aria-hidden="true" />
+                计算口径
+              </span>
+            }
+            subtitle="账本使用的固定公式；所有金额以整数分计算，逐日四舍五入到分。"
+          >
+            <dl className="divide-y divide-line-subtle">
+              {ACCOUNTING_RULES.map((rule) => (
+                <div
+                  key={rule.term}
+                  className="flex flex-col gap-1.5 px-5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
+                >
+                  <div className="min-w-0 flex-1">
+                    <dt className="text-[13px] font-medium text-ink">{rule.term}</dt>
+                    <dd className="mt-0.5 text-xs leading-relaxed text-ink-3">{rule.desc}</dd>
+                  </div>
+                  <span className="shrink-0 font-mono text-[12px] tabular-nums text-ink-2">
                     {rule.formula}
                   </span>
-                </dt>
-                <dd className="mt-1.5 text-xs leading-relaxed text-ink-3">{rule.desc}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-3 text-[11.5px] leading-relaxed text-ink-3">
-            出金的「预计到账」= 申请金额 × 到账日（未到账时按申请日）生效比例，用于与实际到账对照，不会二次套用到已落袋收益。
-          </p>
-        </Panel>
-      </div>
-
-      {/* ----------------------------- 显示货币 ----------------------------- */}
-      <CurrencyPanel />
-
-      {/* ------------------------------ 本地账本 ---------------------------- */}
-      <Panel
-        title={
-          <span className="inline-flex items-center gap-2">
-            <HardDrive className="h-4 w-4 text-accent" aria-hidden="true" />
-            本地账本
-          </span>
-        }
-        subtitle="数据存储在本机 SQLite / 本地账本，自动保存，不会上传云端。"
-        actions={
-          !isEmpty ? (
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
-              onClick={() => navigate('/')}
-            >
-              打开总览
-            </Button>
-          ) : undefined
-        }
-      >
-        <p
-          className="rounded-md border border-line-subtle bg-surface-2/35 px-3.5 py-2.5 font-mono text-[12.5px] leading-relaxed tabular-nums text-ink-2"
-          data-testid="local-ledger-summary"
-        >
-          {ledgerSummary}
-        </p>
-
-        {isEmpty ? (
-          <div className="mt-4 flex flex-col gap-3 rounded-md border border-line bg-surface-2/40 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <div className="text-[13px] font-medium text-ink">还没有数据？载入示例数据快速开始</div>
-              <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
-                将创建示例机构 Apex Trader Funding、Funded 50K 账号类型与 Apex 50K 账号，并导入内置样例流水，随后打开总览。
-              </p>
+                </div>
+              ))}
+            </dl>
+            <div className="border-t border-line bg-canvas/45 px-5 py-3 text-[11.5px] leading-relaxed text-ink-3">
+              出金的「预计到账」= 申请金额 × 到账日（未到账时按申请日）生效比例，用于与实际到账对照，不会二次套用到已落袋收益。
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
-                loading={seeding}
-                onClick={() => {
-                  void handleSeed();
-                }}
-              >
-                载入示例数据
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <p className="mt-2.5 text-[11.5px] leading-relaxed text-ink-3">
-            所有修改自动保存到本机账本，不依赖网络。迁移或备份设备时，请一并保留本机数据库文件。
-          </p>
-        )}
-      </Panel>
+          </Panel>
+        </div>
+      )}
 
       {/* ------------------------------ sheets ----------------------------- */}
       <FirmSheet

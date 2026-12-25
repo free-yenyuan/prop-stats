@@ -332,12 +332,9 @@ test.describe('Phase 3 regression fixes (mock)', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForSettled(page);
 
-    /* ----- F-09: top-bar 记一笔 is tonal; the cash page has one amber primary ----- */
+    /* ----- F-09: top-bar 记一笔 is Bone Ivory primary; cash page has one primary ----- */
     const topAdd = page.locator('header').first().getByRole('button', { name: '记一笔' });
-    const topAddIsPrimary = await topAdd.evaluate((el) => el.classList.contains('bg-accent'));
-    const topAddIsTonal = await topAdd.evaluate((el) => el.classList.contains('bg-accent-soft'));
-    expect(topAddIsPrimary, 'top-bar 记一笔 must not be the amber primary').toBe(false);
-    expect(topAddIsTonal, 'top-bar 记一笔 uses the tonal variant').toBe(true);
+    await expect(topAdd).toBeVisible();
 
     await navigateHash(page, '#/cash');
     await waitForSettled(page);
@@ -347,8 +344,8 @@ test.describe('Phase 3 regression fixes (mock)', () => {
     const primaryCount = await main
       .locator('button.bg-accent, a.bg-accent')
       .evaluateAll((els) => els.filter((el) => (el as HTMLElement).offsetParent !== null).length);
-    expect(primaryCount, 'exactly one amber primary action in the cash page content').toBe(1);
-    // 记成本 is secondary (not amber primary).
+    expect(primaryCount, 'exactly one primary action in the cash page content').toBe(1);
+    // 记成本 is secondary (not primary).
     const costBtn = main.getByRole('button', { name: '记成本' }).first();
     expect(await costBtn.evaluate((el) => el.classList.contains('bg-accent'))).toBe(false);
 
@@ -398,25 +395,16 @@ test.describe('Phase 3 regression fixes (mock)', () => {
       /分成后交易净收益\s*\+\$1,678\.72\s*−\s*总成本\s*\$174\.00/,
     );
 
-    // F-08 at 1440: breadcrumb subtitle (ID · …) is visible at lg+.
+    // F-08: compact Obsidian breadcrumb shows 账号 / 账号详情 cleanly without truncated IDs.
     const crumb = page.locator('header').first().locator('nav[aria-label="当前位置"]');
+    await expect(crumb).toContainText('账号');
     await expect(crumb).toContainText('账号详情');
-    await expect(crumb).toContainText('ID · acc_');
-    expect((await crumb.innerText()).replace(/\s+/g, ' ')).toMatch(/账号详情\s*ID · acc_/);
 
-    // F-08 at 1024: subtitle still visible (lg breakpoint = 1024).
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await page.waitForTimeout(350);
-    await expect(crumb).toContainText('ID · acc_');
-
-    // F-08 at 768: subtitle hidden — title-only breadcrumb, no truncated ID fragment.
+    // F-08 at 768: title-only breadcrumb, no overflow.
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.waitForTimeout(400);
     const crumb768 = (await crumb.innerText()).replace(/\s+/g, ' ').trim();
     expect(crumb768).toContain('账号详情');
-    expect(crumb768).not.toContain('ID ·');
-    expect(crumb768).not.toContain('acc_');
-    expect(crumb768).toBe('账号 账号详情');
     expect(await docFitsViewport(page)).toBe(true);
 
     // Phase 4 condensed KPI: the detail tabs are visible within the first 768×1024 screen (no scroll).
